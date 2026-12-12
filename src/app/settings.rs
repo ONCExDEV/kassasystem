@@ -22,6 +22,7 @@ impl App {
                 self.set(|s| {
                     s.set_language((i18n::language() == "nl") as i32);
                     s.set_quick_enabled(get("quick_btw_enabled") != "0");
+                    s.set_customers_enabled(get("customers_enabled") != "0");
                     s.set_license(text(&key));
                 });
                 self.show_license(&key);
@@ -60,15 +61,33 @@ impl App {
 
     // ---------- general ----------
 
-    pub(super) fn apply_theme(&self) {
-        let index = index_in(&THEMES, self.setting("theme"), 0);
-        ui::Theme::get(&self.ui()).set_index(index);
+    /// Theme and mouse pointer of somebody. Who never chose a theme gets the
+    /// one that earlier versions had for everybody.
+    fn preferences(&self, person: i64) -> (i32, i32) {
+        let own = self.setting(&format!("user_{person}_theme"));
+        let theme = index_in(&THEMES, if own.is_empty() { self.setting("theme") } else { own }, 0);
+        (theme, self.setting(&format!("user_{person}_cursor")).parse().unwrap_or(0).clamp(0, 2))
+    }
+
+    pub(super) fn apply_preferences(&self) {
+        let (theme, cursor) = self.preferences(self.person);
+        ui::Theme::get(&self.ui()).set_index(theme);
+        self.set(|s| s.set_cursor(cursor));
+        if self.fake.is_none() {
+            crate::cursor::set(cursor);
+        }
     }
 
     pub(super) fn set_theme(&mut self, index: usize) -> Res<()> {
-        self.save_settings(&[("theme", THEMES[index.min(4)])])?;
-        self.apply_theme();
+        self.save_settings(&[(&format!("user_{}_theme", self.person), THEMES[index.min(4)])])?;
+        self.apply_preferences();
         self.show_cards();
+        Ok(())
+    }
+
+    pub(super) fn set_cursor(&mut self, mode: i32) -> Res<()> {
+        self.save_settings(&[(&format!("user_{}_cursor", self.person), &mode.to_string())])?;
+        self.apply_preferences();
         Ok(())
     }
 
@@ -116,6 +135,18 @@ impl App {
         self.set(|s| on = s.get_quick_enabled());
         self.save_settings(&[("quick_btw_enabled", if on { "1" } else { "0" })])?;
         self.show_cards();
+        self.toast(tr("Saved"));
+        Ok(())
+    }
+
+    pub(super) fn uses_customers(&self) -> bool {
+        self.setting("customers_enabled") != "0"
+    }
+
+    pub(super) fn save_customers_setting(&mut self) -> Res<()> {
+        let mut on = true;
+        self.set(|s| on = s.get_customers_enabled());
+        self.save_settings(&[("customers_enabled", if on { "1" } else { "0" })])?;
         self.toast(tr("Saved"));
         Ok(())
     }
@@ -243,6 +274,28 @@ impl App {
             })
             .collect();
         self.set(|s| s.set_staff(list(lines)));
+        self.show_skip_login();
+        Ok(())
+    }
+
+    /// Only possible while the administrator is the only active account;
+    /// otherwise every employee would be the administrator.
+    pub(super) fn show_skip_login(&self) {
+        let wanted = self.setting("skip_login") == "1";
+        let others = self.people.iter().any(|u| u.active && !u.is_admin());
+        self.set(|s| {
+            s.set_skip_login(wanted);
+            s.set_has_employees(others);
+            s.set_no_login(wanted && !others);
+        });
+    }
+
+    pub(super) fn save_skip_login(&mut self) -> Res<()> {
+        let mut on = false;
+        self.set(|s| on = s.get_skip_login());
+        self.save_settings(&[("skip_login", if on { "1" } else { "0" })])?;
+        self.show_skip_login();
+        self.toast(tr("Saved"));
         Ok(())
     }
 
@@ -251,7 +304,10 @@ impl App {
         let u = self.people.iter().find(|u| u.id == id).cloned();
         let existing = u.is_some();
         let u = u.unwrap_or(User { active: true, pincode_length: 4, ..Default::default() });
+        let (theme, cursor) = self.preferences(id);
         self.form(|f| {
+            f.set_theme(theme);
+            f.set_cursor(cursor);
             f.set_existing(existing);
             f.set_admin(u.is_admin());
             f.set_name(text(if u.is_admin() { user_name(&u.name) } else { u.name.clone() }));
@@ -281,7 +337,15 @@ impl App {
         if v.0.is_empty() {
             return Err(tr("Enter a name"));
         }
-        self.db.lock().save_user(self.editing, &v.0, &v.1, v.2, v.3)?;
+        let id = self.db.lock().save_user(self.editing, &v.0, &v.1, v.2, v.3)?;
+        let mut own = (0, 0);
+        self.form(|f| own = (f.get_theme(), f.get_cursor()));
+        if own != self.preferences(id) {
+            let theme = THEMES[own.0.clamp(0, 4) as usize];
+            self.save_settings(&[(&format!("user_{id}_theme"), theme), (&format!("user_{id}_cursor"), &own.1.to_string())])?;
+            self.apply_preferences();
+            self.show_cards();
+        }
         self.close_modal();
         self.show_staff()
     }

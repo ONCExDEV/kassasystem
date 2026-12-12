@@ -2,6 +2,7 @@ pub mod app;
 pub mod calc;
 pub mod catalog;
 pub mod certificate;
+pub mod cursor;
 pub mod db;
 pub mod devices;
 pub mod format;

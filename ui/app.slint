@@ -9,7 +9,7 @@ import { ManagePage, CustomersPage, ReportsPage, SettingsPage } from "pages.slin
 import {
     PayDialog, AmountDialog, DiscountDialog, ParkDialog, ParkedDialog, RefundDialog, HistoryDialog, ReceiptDialog,
     PrintAskDialog, CategoryDialog, ProductDialog, StockDialog, LabelsDialog, SupplierDialog, QuickDialog,
-    CustomerDialog, PinDialog, ShiftCloseDialog, UserDialog,
+    CustomerDialog, PinDialog, ShiftCloseDialog, UserDialog, PreferencesDialog,
 } from "dialogs.slint";
 
 export { Theme, Logic, State, Form }
@@ -52,6 +52,22 @@ component NavButton inherits Rectangle {
     area := TouchArea { mouse-cursor: pointer; clicked => { Logic.act(Act.show-page, root.page); } }
 }
 
+component SideButton inherits Rectangle {
+    in property <string> text;
+    in property <string> icon;
+    callback clicked;
+    width: 36px;
+    height: 36px;
+    border-radius: 8px;
+    border-width: 1px;
+    border-color: area.has-hover ? white : Theme.sidebar-text;
+    accessible-role: button;
+    accessible-label: text;
+    accessible-action-default => { root.clicked(); }
+    Icon { x: 8px; y: 8px; size: 20px; path: root.icon; tint: area.has-hover ? white : Theme.sidebar-text; }
+    area := TouchArea { mouse-cursor: pointer; clicked => { root.clicked(); } }
+}
+
 component Sidebar inherits Rectangle {
     width: 88px;
     background: Theme.sidebar;
@@ -66,7 +82,7 @@ component Sidebar inherits Rectangle {
             vertical-stretch: 0;
             NavButton { page: 0; text: @tr("Register"); icon: Icons.cart; }
             if State.admin: NavButton { page: 1; text: @tr("Manage"); icon: Icons.manage; }
-            if State.admin: NavButton { page: 2; text: @tr("Customers"); icon: Icons.people; }
+            if State.admin && State.customers-enabled: NavButton { page: 2; text: @tr("Customers"); icon: Icons.people; }
             if State.admin: NavButton { page: 3; text: @tr("Reports"); icon: Icons.chart; }
             if State.admin: NavButton { page: 4; text: @tr("Settings"); icon: Icons.gear; }
         }
@@ -86,18 +102,9 @@ component Sidebar inherits Rectangle {
             }
             HorizontalLayout {
                 alignment: center;
-                Rectangle {
-                    width: 48px;
-                    height: 36px;
-                    border-radius: 8px;
-                    border-width: 1px;
-                    border-color: out.has-hover ? white : Theme.sidebar-text;
-                    accessible-role: button;
-                    accessible-label: @tr("Log out");
-                    accessible-action-default => { out.clicked(); }
-                    Icon { x: 14px; y: 8px; size: 20px; path: Icons.logout; tint: out.has-hover ? white : Theme.sidebar-text; }
-                    out := TouchArea { mouse-cursor: pointer; clicked => { Logic.act(Act.log-out, 0); } }
-                }
+                spacing: 4px;
+                SideButton { icon: Icons.sliders; text: @tr("My preferences"); clicked => { Logic.act(Act.open-preferences, 0); } }
+                if !State.no-login: SideButton { icon: Icons.logout; text: @tr("Log out"); clicked => { Logic.act(Act.log-out, 0); } }
             }
         }
         Text { text: State.clock; color: Theme.sidebar-text; font-size: 13px; horizontal-alignment: center; }
@@ -350,6 +357,7 @@ export component App inherits Window {
         if State.modal == Modal.pin: PinDialog { }
         if State.modal == Modal.shift-close: ShiftCloseDialog { }
         if State.modal == Modal.user: UserDialog { }
+        if State.modal == Modal.preferences: PreferencesDialog { }
 
         if State.stage == Stage.setup: SetupScreen { }
         if State.stage == Stage.login: LoginScreen { }

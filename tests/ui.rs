@@ -49,6 +49,9 @@ fn login(t: &T, name: &str, pin: &str) {
     t.typing(pin);
     t.wait(50);
 }
+fn theme(t: &T) -> i32 {
+    ui::Theme::get(&t.ui).get_index()
+}
 fn page(t: &T, name: &str) {
     t.click(&tr(name));
 }
@@ -469,7 +472,18 @@ fn settings(t: &mut T, dir: &Path) {
     page(t, "Settings");
     t.click("General");
     t.click("Dark");
-    assert_eq!(t.db(|d| d.settings()["theme"].clone()), "donker");
+    let admin = t.db(|d| d.users().unwrap().into_iter().find(|u| u.is_admin()).unwrap().id);
+    assert_eq!(t.db(move |d| d.settings()[&format!("user_{admin}_theme")].clone()), "donker");
+    t.choose("Mouse pointer", "Never show (touchscreen)");
+    assert_eq!(t.db(move |d| d.settings()[&format!("user_{admin}_cursor")].clone()), "2");
+    t.shot("settings-pointer");
+    // The same choice, through the button below the name.
+    t.click("My preferences");
+    assert_eq!(t.value("Mouse pointer"), "Never show (touchscreen)");
+    t.choose("Mouse pointer", "Always show");
+    t.shot("preferences");
+    t.click("Done");
+    assert_eq!(t.value("Mouse pointer"), "Always show");
     t.shot("settings-dark");
     t.click("Standard");
     t.pick("Language", "Nederlands");
@@ -478,6 +492,21 @@ fn settings(t: &mut T, dir: &Path) {
     t.click("Show VAT quick buttons in the register");
     assert_eq!(t.db(|d| d.settings()["quick_btw_enabled"].clone()), "0");
     t.click("Show VAT quick buttons in the register");
+    t.scroll(400., 700., -3000.);
+    t.click("Use customers");
+    assert!(!t.has("Customers"));
+    page(t, "Register");
+    t.click("Cola 330 ml");
+    t.click("Pay");
+    assert!(!t.has("Customer"));
+    t.shot("pay-without-customers");
+    escape(t);
+    t.click("Clear");
+    page(t, "Settings");
+    t.scroll(400., 700., -3000.);
+    t.click("Use customers");
+    assert!(t.has("Customers"));
+    t.scroll(400., 700., 3000.);
     t.fill("Licence key", "ABCD");
     t.click("Save");
     assert_eq!(s(t, |s| s.get_license_status().to_string()), "Invalid key");
@@ -495,6 +524,8 @@ fn settings(t: &mut T, dir: &Path) {
     t.click("PIN");
     t.typing("12a345");
     assert_eq!(t.value("PIN"), "1234"); // only digits, four at most
+    t.click("Green");
+    assert_eq!(theme(t), 0, "only the employee gets it");
     t.shot("employee");
     t.click("Save");
     t.click("Edit Noah");
@@ -502,12 +533,20 @@ fn settings(t: &mut T, dir: &Path) {
     t.fill("PIN", "654321");
     t.click("Active");
     t.key(Key::Return);
+    let own = t.db(|d| d.settings().into_iter().filter(|(k, v)| k.starts_with("user_") && v == "groen").count());
+    assert_eq!(own, 1);
     let noah = t.db(|d| d.users().unwrap().into_iter().find(|u| u.name == "Noah").unwrap());
     assert_eq!((noah.pincode_length, noah.active), (6, false));
     t.click("Edit Noah");
     t.click("Delete");
     t.click("Delete");
     assert!(!t.has("Edit Noah"));
+    assert!(t.db(|d| !d.settings().values().any(|v| v == "groen")));
+    // With other employees, skipping the login does nothing yet.
+    t.click("Skip logging in");
+    assert!(s(t, |s| s.get_skip_login() && !s.get_no_login()) && t.has("Log out"));
+    t.shot("skip-login-not-yet");
+    t.click("Skip logging in");
     t.click("Edit Administrator");
     assert!(!t.has("Delete"));
     t.shot("administrator");
@@ -603,6 +642,17 @@ fn employee(t: &mut T) {
     assert_eq!(stage(t), Stage::Main);
     assert!(t.has("Register") && !t.has("Manage") && !t.has("Settings") && !t.has("Reports"));
     t.shot("employee-register");
+    let before = theme(t);
+    t.click("My preferences");
+    t.click("Purple");
+    assert_eq!(theme(t), 3);
+    t.shot("employee-preferences");
+    t.click("Done");
+    t.click("Log out");
+    t.click("Log out without closing");
+    assert_eq!(theme(t), before, "the login screen has the theme of the administrator");
+    login(t, "Emma", "123456");
+    assert_eq!(theme(t), 3);
     t.click("Cola 330 ml");
     t.click("Pay");
     t.click("Card");
@@ -720,6 +770,8 @@ fn gallery(t: &mut T, language: &str, w: u32, h: u32, theme: i32) {
     c(t, "Staff");
     t.click(&format!("{} Emma", tr("Edit")));
     dialog(t, "user");
+    c(t, "My preferences");
+    dialog(t, "preferences");
     app::with(|a| {
         a.update_checked(
             true,
@@ -778,6 +830,23 @@ fn wipe_and_setup(t: &mut T, dir: &Path) {
     t.shot("empty-manage");
     page(t, "Reports");
     t.shot("empty-reports");
+    // Alone on this register: no login at all, until somebody else gets an account.
+    page(t, "Settings");
+    t.click("Staff");
+    t.click("Skip logging in");
+    assert!(!t.has("Log out"));
+    t.shot("skip-login");
+    app::with(|a| a.act(ui::Act::LogOutAnyway, 0));
+    assert_eq!(stage(t), Stage::Shift);
+    escape(t);
+    assert_eq!((stage(t), s(t, |s| s.get_admin())), (Stage::Main, true));
+    page(t, "Settings");
+    t.click("Staff");
+    t.click("+ New employee");
+    t.typing("Zoe");
+    t.fill("PIN", "4321");
+    t.click("Save");
+    assert!(t.has("Log out"));
     t.click("Log out");
     assert_eq!(stage(t), Stage::Login);
     // And back to the saved data.

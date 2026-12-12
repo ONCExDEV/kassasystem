@@ -3,7 +3,7 @@ import { Theme, Screen, Icons } from "theme.slint";
 import { Act, Logic, State, Form, Entry, Paper } from "logic.slint";
 import {
     AmountBox, Button, Buttons, Check, Dialog, Field, Hint, Icon, IconButton, Kind, NumPad, PinDots,
-    ScrollBar, Select, Switch, TextField,
+    ScrollBar, Select, Switch, TextField, Personal,
 } from "widgets.slint";
 
 component Standard inherits Dialog {
@@ -104,7 +104,7 @@ export component PayDialog inherits Standard {
                 Text { text: State.pay-label; color: Theme.muted; font-size: 15px; vertical-alignment: center; }
                 Text { text: State.pay-rest; color: Theme.success; font-size: 20px; font-weight: 700; vertical-alignment: center; }
             }
-            Select { label: @tr("Customer"); options: State.pay-customers; index <=> State.pay-customer; }
+            if State.customers-enabled: Select { label: @tr("Customer"); options: State.pay-customers; index <=> State.pay-customer; }
             Check { text: @tr("Invoice instead of receipt"); checked <=> State.pay-invoice; }
             Buttons {
                 Cancel { }
@@ -552,7 +552,7 @@ export component CustomerDialog inherits Standard {
 
 export component UserDialog inherits Standard {
     title: Form.existing ? @tr("Edit employee") : @tr("New employee");
-    dialog-width: 400px;
+    dialog-width: 460px;
     Field { label: @tr("Name"); Input { label: parent.label; autofocus: !Form.admin; enabled: !Form.admin; text <=> Form.name; } }
     Field {
         label: @tr("PIN length");
@@ -575,7 +575,26 @@ export component UserDialog inherits Standard {
         }
     }
     if !Form.admin: Check { text: @tr("Active"); checked <=> Form.active; }
+    Personal {
+        theme: Form.theme;
+        cursor <=> Form.cursor;
+        theme-chosen(i) => { Form.theme = i; }
+    }
     SaveButtons { deletable: Form.existing && !Form.admin; delete: Act.delete-user; }
+}
+
+/// Opened with the button below the name; also for employees.
+export component PreferencesDialog inherits Standard {
+    title: State.user;
+    dialog-width: 460px;
+    Hint { text: @tr("These choices are only for you."); }
+    Personal {
+        theme: Theme.index;
+        cursor <=> State.cursor;
+        theme-chosen(i) => { Logic.act(Act.set-theme, i); }
+        cursor-chosen(i) => { Logic.act(Act.set-cursor, i); }
+    }
+    Buttons { Main { text: @tr("Done"); } }
 }
 
 export component LabelsDialog inherits Standard {

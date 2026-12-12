@@ -995,3 +995,65 @@ export component Buttons inherits HorizontalLayout {
     spacing: 10px;
     padding-top: 4px;
 }
+
+/// What everybody chooses for themselves.
+export component Personal inherits VerticalLayout {
+    in property <int> theme;
+    in-out property <int> cursor;
+    callback theme-chosen(int);
+    callback cursor-chosen(int);
+    spacing: 14px;
+    Field {
+        label: @tr("Theme");
+        HorizontalLayout {
+            alignment: start;
+            spacing: 6px;
+            for t[i] in [
+                { name: @tr("Standard"), color: #2f6fed },
+                { name: @tr("Dark"), color: #2b3040 },
+                { name: @tr("Green"), color: #1a9e6e },
+                { name: @tr("Purple"), color: #7c3aed },
+                { name: @tr("Orange"), color: #e8630f },
+            ]: Rectangle {
+                width: 74px;
+                height: 74px;
+                border-radius: 8px;
+                background: pick.has-hover ? Theme.surface : transparent;
+                accessible-role: button;
+                accessible-label: t.name;
+                accessible-action-default => { pick.clicked(); }
+                Rectangle {
+                    x: (parent.width - self.width) / 2;
+                    y: 3px;
+                    width: 46px;
+                    height: 46px;
+                    border-radius: 23px;
+                    border-width: 3px;
+                    border-color: root.theme == i ? Theme.text : transparent;
+                    Rectangle { x: 5px; y: 5px; width: 36px; height: 36px; border-radius: 18px; background: t.color; border-width: 1px; border-color: #80808060; }
+                }
+                Text {
+                    y: 52px;
+                    width: parent.width;
+                    text: t.name;
+                    color: root.theme == i ? Theme.text : Theme.muted;
+                    font-size: 12px;
+                    font-weight: root.theme == i ? 600 : 400;
+                    horizontal-alignment: center;
+                    overflow: elide;
+                }
+                pick := TouchArea { mouse-cursor: pointer; clicked => { root.theme-chosen(i); } }
+            }
+        }
+    }
+    Field {
+        label: @tr("Mouse pointer");
+        Select {
+            label: parent.label;
+            options: [@tr("Always show"), @tr("Only show when clicking"), @tr("Never show (touchscreen)")];
+            index <=> root.cursor;
+            chosen(i) => { root.cursor-chosen(i); }
+        }
+    }
+    if root.cursor == 2: Hint { text: @tr("Only choose this on a touchscreen: with a mouse you no longer see where you are pointing."); }
+}

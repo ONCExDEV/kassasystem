@@ -67,6 +67,8 @@ pub struct App {
 
     user: Option<User>,
     people: Vec<User>,
+    /// Whose theme and mouse pointer are used; at the login screens the administrator's.
+    person: i64,
     shift: Option<Shift>,
     pin: String,
     pin_task: Option<PinTask>,
@@ -120,6 +122,7 @@ pub fn on_ui(f: impl FnOnce(&mut App) + Send + 'static) {
 
 /// Frees everything; needed between tests.
 pub fn close() {
+    crate::cursor::set(crate::cursor::ALWAYS);
     APP.with(|a| a.borrow_mut().take());
 }
 
@@ -257,6 +260,7 @@ impl App {
         }
         self.file_task = Some(Box::new(then));
         self.set(|s| s.set_busy(text(tr("Choose a file..."))));
+        crate::cursor::set(crate::cursor::ALWAYS); // the dialog of Windows is made for a mouse
         let owner = Owner::of(&self.ui());
         std::thread::spawn(move || {
             let mut d = rfd::FileDialog::new().set_title(&dialog.title).add_filter(&dialog.kind.0, &[dialog.kind.1]);
@@ -269,6 +273,7 @@ impl App {
             let path = if dialog.save { d.save_file() } else { d.pick_file() };
             on_ui(move |a| {
                 a.set(|s| s.set_busy("".into()));
+                a.apply_preferences();
                 if let Some(task) = a.file_task.take() {
                     let r = task(a, path);
                     a.report(r);
@@ -419,6 +424,13 @@ impl App {
             Act::ExportCsv => self.export_csv(),
             Act::ResetReports => self.reset_reports(),
 
+            Act::OpenPreferences => {
+                self.open(Modal::Preferences);
+                Ok(())
+            }
+            Act::SetCursor => self.set_cursor(id as i32),
+            Act::SaveSkipLogin => self.save_skip_login(),
+            Act::SaveCustomersSetting => self.save_customers_setting(),
             Act::SetTheme => self.set_theme(id as usize),
             Act::SetLanguage => self.set_language(id),
             Act::SaveLicense => self.save_license(),
@@ -491,6 +503,10 @@ impl App {
             Modal::Pin => self.confirm_pin(),
             Modal::ShiftClose => self.close_shift(),
             Modal::User => self.save_user(),
+            Modal::Preferences => {
+                self.close_modal();
+                Ok(())
+            }
         }
     }
 
@@ -564,7 +580,8 @@ impl App {
 
     fn show_page(&mut self, page: i64) -> Res<()> {
         let admin = self.user.as_ref().is_none_or(User::is_admin);
-        let page = if admin { page } else { 0 };
+        let hidden = page == 2 && !self.uses_customers();
+        let page = if admin && !hidden { page } else { 0 };
         self.set(|s| s.set_page(page as i32));
         self.product_search.clear();
         self.customer_search.clear();
@@ -748,6 +765,7 @@ pub fn launch(ui: &ui::App, db: SharedDb, fake: Option<Fake>) -> Res<()> {
         quick: vec![],
         user: None,
         people: vec![],
+        person: 0,
         shift: None,
         pin: String::new(),
         pin_task: None,

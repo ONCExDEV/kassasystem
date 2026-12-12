@@ -3,7 +3,7 @@ import { AboutSlint } from "std-widgets.slint";
 import { Theme, Screen, Icons } from "theme.slint";
 import { Act, Logic, State, Line } from "logic.slint";
 import {
-    Button, Check, DateField, Field, Hint, IconButton, Kind, Panel, Scroll, ScrollBar, Select, Table, Tabs, TextField,
+    Button, Check, DateField, Field, Hint, IconButton, Kind, Panel, Scroll, ScrollBar, Select, Table, Tabs, TextField, Personal,
 } from "widgets.slint";
 import { ReceiptPaper } from "dialogs.slint";
 
@@ -361,53 +361,24 @@ component GeneralTab inherits Scroll {
                 Select { label: @tr("Language"); options: ["English", "Nederlands"]; index <=> State.language; chosen(i) => { Logic.act(Act.set-language, i); } }
             }
             Panel {
-                title: @tr("Theme");
-                Hint { text: @tr("Applies to all employees on this device."); }
-                HorizontalLayout {
-                    alignment: start;
-                    spacing: 6px;
-                    for t[i] in [
-                        { name: @tr("Standard"), color: #2f6fed },
-                        { name: @tr("Dark"), color: #2b3040 },
-                        { name: @tr("Green"), color: #1a9e6e },
-                        { name: @tr("Purple"), color: #7c3aed },
-                        { name: @tr("Orange"), color: #e8630f },
-                    ]: Rectangle {
-                        width: 74px;
-                        height: 74px;
-                        border-radius: 8px;
-                        background: pick.has-hover ? Theme.surface : transparent;
-                        accessible-role: button;
-                        accessible-label: t.name;
-                        accessible-action-default => { pick.clicked(); }
-                        Rectangle {
-                            x: (parent.width - self.width) / 2;
-                            y: 3px;
-                            width: 46px;
-                            height: 46px;
-                            border-radius: 23px;
-                            border-width: 3px;
-                            border-color: Theme.index == i ? Theme.text : transparent;
-                            Rectangle { x: 5px; y: 5px; width: 36px; height: 36px; border-radius: 18px; background: t.color; border-width: 1px; border-color: #80808060; }
-                        }
-                        Text {
-                            y: 52px;
-                            width: parent.width;
-                            text: t.name;
-                            color: Theme.index == i ? Theme.text : Theme.muted;
-                            font-size: 12px;
-                            font-weight: Theme.index == i ? 600 : 400;
-                            horizontal-alignment: center;
-                            overflow: elide;
-                        }
-                        pick := TouchArea { mouse-cursor: pointer; clicked => { Logic.act(Act.set-theme, i); } }
-                    }
+                title: @tr("Your theme and mouse pointer");
+                Hint { text: @tr("Only for you. Employees choose their own with the button below their name, or you do it for them under Staff."); }
+                Personal {
+                    theme: Theme.index;
+                    cursor <=> State.cursor;
+                    theme-chosen(i) => { Logic.act(Act.set-theme, i); }
+                    cursor-chosen(i) => { Logic.act(Act.set-cursor, i); }
                 }
             }
             Panel {
                 title: @tr("Quick buttons (register)");
                 Hint { text: @tr("Fixed buttons for amounts without a scanned product (such as a deposit or a service), each with its own VAT rate. Make your own under Manage > VAT quick buttons."); }
                 Check { text: @tr("Show VAT quick buttons in the register"); checked <=> State.quick-enabled; toggled => { Logic.act(Act.save-quick-setting, 0); } }
+            }
+            Panel {
+                title: @tr("Customers");
+                Hint { text: @tr("Switch this off if you do not link customers to sales. The choice at payment and the Customers page disappear; saved customers are kept."); }
+                Check { text: @tr("Use customers"); checked <=> State.customers-enabled; toggled => { Logic.act(Act.save-customers-setting, 0); } }
             }
         }
         Column-box {
@@ -491,23 +462,33 @@ component ReceiptTab inherits Scroll {
 }
 
 component StaffTab inherits Scroll {
-    Rectangle {
-        height: staff.preferred-height;
-        staff := Panel {
-            width: parent.width;
-            height: parent.height;
-            title: @tr("Staff");
-            header-space: 200px;
-            Hint { text: @tr("Employees can only use the register. Only the administrator sees the other pages."); }
-            Table {
-                pencil: true;
-                lines: State.staff;
-                empty: @tr("No employees yet");
-                columns: [{ title: @tr("Name"), share: 2 }, { title: @tr("Role"), share: 1 }, { title: @tr("Active"), share: 0.6 }];
-                open(id) => { Logic.act(Act.edit-user, id); }
+    VerticalLayout {
+        spacing: 20px;
+        alignment: start;
+        Rectangle {
+            height: staff.preferred-height;
+            staff := Panel {
+                width: parent.width;
+                height: parent.height;
+                title: @tr("Staff");
+                header-space: 200px;
+                Hint { text: @tr("Employees can only use the register. Only the administrator sees the other pages."); }
+                Table {
+                    pencil: true;
+                    lines: State.staff;
+                    empty: @tr("No employees yet");
+                    columns: [{ title: @tr("Name"), share: 2 }, { title: @tr("Role"), share: 1 }, { title: @tr("Active"), share: 0.6 }];
+                    open(id) => { Logic.act(Act.edit-user, id); }
+                }
             }
+            Corner { x: parent.width - self.width - 16px; text: @tr("+ New employee"); clicked => { Logic.act(Act.edit-user, 0); } }
         }
-        Corner { x: parent.width - self.width - 16px; text: @tr("+ New employee"); clicked => { Logic.act(Act.edit-user, 0); } }
+        Panel {
+            title: @tr("Logging in");
+            Hint { text: @tr("The app then opens as the administrator right away, without choosing a name or entering a PIN. Everyone who can reach this computer can then do everything."); }
+            Check { text: @tr("Skip logging in"); checked <=> State.skip-login; toggled => { Logic.act(Act.save-skip-login, 0); } }
+            if State.skip-login && State.has-employees: Hint { color: Theme.danger; text: @tr("This does not work yet: there are other active employees. It only works when the administrator is the only active account."); }
+        }
     }
 }
 

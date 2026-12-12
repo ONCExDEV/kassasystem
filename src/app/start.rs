@@ -8,7 +8,7 @@ use crate::ui::Entry;
 impl App {
     pub(super) fn begin(&mut self) -> Res<()> {
         apply_language(if self.setting("language") == "nl" { "nl" } else { "en" });
-        self.apply_theme();
+        self.apply_preferences();
         let headless = self.fake.is_some();
         self.set(|s| {
             s.set_version(text(crate::update::VERSION));
@@ -53,7 +53,8 @@ impl App {
     pub(super) fn restart(&mut self) -> Res<()> {
         self.settings = self.db.lock().settings();
         apply_language(if self.setting("language") == "nl" { "nl" } else { "en" });
-        self.apply_theme();
+        self.person = 0;
+        self.apply_preferences();
         self.user = None;
         self.shift = None;
         self.last = None;
@@ -65,8 +66,10 @@ impl App {
         self.discount = 0;
         self.labels = Labels::default();
         self.logging_out = false;
+        let customers = self.uses_customers();
         self.set(|s| {
             s.set_modal(Modal::None);
+            s.set_customers_enabled(customers);
             s.set_question("".into());
             s.set_page(0);
             s.set_chip(-1);
@@ -104,6 +107,7 @@ impl App {
             s.set_user(text(self.user.as_ref().map(|u| user_name(&u.name)).unwrap_or_default()));
             s.set_admin(self.user.as_ref().is_none_or(User::is_admin));
         });
+        self.show_skip_login();
     }
 
     // ---------- setup ----------
@@ -143,6 +147,15 @@ impl App {
     pub(super) fn show_login(&mut self) -> Res<()> {
         self.pin.clear();
         self.people = self.db.lock().users()?.into_iter().filter(|u| u.active).collect();
+        self.person = self.people.iter().find(|u| u.is_admin()).map_or(0, |u| u.id);
+        self.apply_preferences();
+        if let ([only], true) = (&self.people[..], self.setting("skip_login") == "1") {
+            if only.is_admin() {
+                self.user = Some(only.clone());
+                self.db.lock().audit(Some(&only.name), "ingelogd", serde_json::json!({ "zonder_pincode": true }));
+                return self.after_login();
+            }
+        }
         let people = self.people.iter().map(|u| Entry { id: u.id as i32, title: text(user_name(&u.name)), sub: "".into() }).collect();
         self.set(|s| {
             s.set_people(list(people));
@@ -210,6 +223,8 @@ impl App {
     }
 
     fn after_login(&mut self) -> Res<()> {
+        self.person = self.user.as_ref().map_or(0, |u| u.id);
+        self.apply_preferences();
         self.show_user();
         self.shift = self.db.lock().open_shift()?;
         self.refresh_all()?;

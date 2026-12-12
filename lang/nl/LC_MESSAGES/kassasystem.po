@@ -523,9 +523,6 @@ msgstr "Geldt voor de hele app en voor geprinte bonnen."
 msgid "Theme"
 msgstr "Thema"
 
-msgid "Applies to all employees on this device."
-msgstr "Geldt voor alle medewerkers op dit apparaat."
-
 msgid "Standard"
 msgstr "Standaard"
 
@@ -1419,3 +1416,51 @@ msgstr "Retour"
 
 msgid "Updated to version {0}"
 msgstr "Bijgewerkt naar versie {0}"
+
+msgid "Your theme and mouse pointer"
+msgstr "Jouw thema en muisaanwijzer"
+
+msgid "Only for you. Employees choose their own with the button below their name, or you do it for them under Staff."
+msgstr "Alleen voor jou. Medewerkers kiezen hun eigen met het knopje onder hun naam, of jij doet het voor ze bij Personeel."
+
+msgid "Mouse pointer"
+msgstr "Muisaanwijzer"
+
+msgid "Always show"
+msgstr "Altijd tonen"
+
+msgid "Only show when clicking"
+msgstr "Alleen tonen bij klikken"
+
+msgid "Never show (touchscreen)"
+msgstr "Nooit tonen (touchscreen)"
+
+msgid "Only choose this on a touchscreen: with a mouse you no longer see where you are pointing."
+msgstr "Kies dit alleen op een touchscreen: met een muis zie je niet meer waar je wijst."
+
+msgid "Switch this off if you do not link customers to sales. The choice at payment and the Customers page disappear; saved customers are kept."
+msgstr "Zet dit uit als je geen klanten aan verkopen koppelt. De keuze bij het afrekenen en de pagina Klanten verdwijnen; opgeslagen klanten blijven bewaard."
+
+msgid "Use customers"
+msgstr "Klanten gebruiken"
+
+msgid "Logging in"
+msgstr "Inloggen"
+
+msgid "The app then opens as the administrator right away, without choosing a name or entering a PIN. Everyone who can reach this computer can then do everything."
+msgstr "De app opent dan meteen als beheerder, zonder naam te kiezen of pincode in te vullen. Iedereen die bij deze computer kan, kan dan alles."
+
+msgid "Skip logging in"
+msgstr "Inloggen overslaan"
+
+msgid "This does not work yet: there are other active employees. It only works when the administrator is the only active account."
+msgstr "Dit werkt nu nog niet: er zijn andere actieve medewerkers. Het werkt alleen als de beheerder het enige actieve account is."
+
+msgid "These choices are only for you."
+msgstr "Deze keuzes zijn alleen voor jou."
+
+msgid "My preferences"
+msgstr "Mijn voorkeuren"
+
+msgid "Done"
+msgstr "Klaar"

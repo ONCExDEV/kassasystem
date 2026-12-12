@@ -5,6 +5,7 @@ export enum Act {
     // start-up and staff
     create-admin, import-first, import-electron, choose-user, login-key, login-back, login,
     open-shift, skip-shift, log-out, log-out-anyway,
+    open-preferences, set-cursor, save-skip-login, save-customers-setting,
     // navigation
     show-page, show-tab, close-modal, primary, typed, confirm-yes, confirm-no,
     // register
@@ -37,7 +38,7 @@ export enum Stage { setup, login, pin, shift, main }
 
 export enum Modal {
     none, pay, amount, discount, park, parked, refund, history, receipt, print-ask,
-    category, product, stock, labels, supplier, quick, customer, pin, shift-close, user,
+    category, product, stock, labels, supplier, quick, customer, pin, shift-close, user, preferences,
 }
 
 export struct Line {
@@ -143,6 +144,13 @@ export global State {
     in-out property <int> settings-tab;
     in-out property <bool> admin: true;
     in-out property <string> user;
+    /// Own choice of who is logged in: 0 always, 1 on a click, 2 never.
+    in-out property <int> cursor;
+    /// The setting, whether it can work now, and the result of both.
+    in-out property <bool> skip-login;
+    in-out property <bool> has-employees;
+    in-out property <bool> no-login;
+    in-out property <bool> customers-enabled: true;
     in-out property <string> clock;
     in-out property <string> date;
     in-out property <string> toast;
@@ -273,6 +281,8 @@ export global Form {
     in-out property <string> pin;
     /// 0 = four digits, 1 = six digits
     in-out property <int> pin-length;
+    in-out property <int> theme;
+    in-out property <int> cursor;
     in-out property <bool> active;
     in-out property <bool> admin;
     in-out property <string> amount;

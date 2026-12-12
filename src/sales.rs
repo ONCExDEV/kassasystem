@@ -592,12 +592,12 @@ impl Db {
     }
 
     /// id 0 creates an employee. An empty PIN keeps the current one.
-    pub fn save_user(&self, id: i64, name: &str, pin: &str, length: i64, active: bool) -> Res<()> {
+    pub fn save_user(&self, id: i64, name: &str, pin: &str, length: i64, active: bool) -> Res<i64> {
         if id == 0 {
             if pin.is_empty() {
                 return Err(tr("Enter a PIN"));
             }
-            return self.insert_user(name, pin, length, "medewerker", active).map(|_| ());
+            return self.insert_user(name, pin, length, "medewerker", active).map(|u| u.id);
         }
         let old = self.one("SELECT * FROM users WHERE id = ?", [id], user)?.ok_or_else(|| tr("Employee not found"))?;
         // Name and status of the administrator are fixed.
@@ -607,7 +607,7 @@ impl Db {
             self.conn().execute("UPDATE users SET pincode=?, pincode_length=? WHERE id=?", params![pin, length, id]).map_err(e2s)?;
         }
         self.conn().execute("UPDATE users SET name=?, active=? WHERE id=?", params![name, active as i64, id]).map_err(e2s)?;
-        Ok(())
+        Ok(id)
     }
 
     pub fn delete_user(&self, id: i64) -> Res<()> {
@@ -615,6 +615,8 @@ impl Db {
         if n == 0 {
             Err(tr("The administrator cannot be deleted"))
         } else {
+            let own = [format!("user_{id}_theme"), format!("user_{id}_cursor")];
+            self.conn().execute("DELETE FROM settings WHERE key IN (?, ?)", own).map_err(e2s)?;
             Ok(())
         }
     }
