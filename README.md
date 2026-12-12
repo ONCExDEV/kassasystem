@@ -72,9 +72,10 @@ Set `KASSA_DATA_DIR` to a folder to run with other data. The interface test
 clicks through the whole app without a window and leaves a picture of every
 screen, in both languages and several sizes, in `shots/`.
 
-The release build that also runs on Windows 7:
+The release build that also runs on Windows 7 (PowerShell):
 
 ```
+$env:RUSTC_BOOTSTRAP = 1
 rustup component add rust-src
 cargo build --release --bin KassaSystem -Zbuild-std=std,panic_abort --target x86_64-win7-windows-msvc
 ```

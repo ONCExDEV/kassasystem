@@ -1,6 +1,7 @@
 # The register often runs Windows 7. Rust's normal Windows target needs
 # Windows 10, so we build the "win7" variant of the standard library.
-# RUSTC_BOOTSTRAP is required for `build-std` on the stable toolchain.
+# RUSTC_BOOTSTRAP is required for `build-std` on the stable toolchain; cargo
+# itself also needs it, so set it in the shell too for a release build.
 [env]
 RUSTC_BOOTSTRAP = "1"
 
