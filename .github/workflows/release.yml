@@ -1,0 +1,89 @@
+# Every push to main is tested, built and released. Registers notice the new
+# release by themselves and offer to update.
+name: Release
+
+on:
+  push:
+    branches: [main]
+    paths-ignore: ["**.md", "docs/**", ".gitignore"]
+  pull_request:
+  workflow_dispatch:
+
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  release:
+    runs-on: windows-2022 # its linker still makes programs that run on Windows 7
+    timeout-minutes: 60
+    permissions:
+      contents: write
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Install Rust
+        run: |
+          rustup toolchain install 1.98.1 --profile minimal --component rust-src
+          rustup default 1.98.1
+
+      - uses: actions/cache@v4
+        with:
+          path: |
+            ~/.cargo/registry
+            target
+          key: rust-${{ hashFiles('Cargo.lock', '.cargo/config.toml') }}
+
+      - name: Test
+        run: cargo test --locked
+
+      - name: Keep pictures of the tested screens
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: screens
+          path: shots
+          if-no-files-found: ignore
+
+      # One higher than the last release, or the version in Cargo.toml when that is newer.
+      - name: Choose the version
+        run: |
+          base=$(sed -n 's/^version = "\(.*\)"/\1/p' Cargo.toml | head -1)
+          last=$(git tag -l 'v[0-9]*' --sort=-v:refname | head -1 | sed 's/^v//')
+          if [ -n "$last" ]; then next="${last%.*}.$(( ${last##*.} + 1 ))"; else next="$base"; fi
+          version=$(printf '%s\n%s\n' "$base" "$next" | sort -V | tail -1)
+          echo "KASSA_VERSION=$version" >> "$GITHUB_ENV"
+          echo "Version $version"
+
+      - name: Build
+        run: cargo build --locked --release --bin KassaSystem -Zbuild-std=std,panic_abort --target x86_64-win7-windows-msvc
+
+      - name: Check that Windows 7 can load it
+        run: python scripts/check_win7.py target/x86_64-win7-windows-msvc/release/KassaSystem.exe
+
+      - name: Make the setup program
+        shell: pwsh
+        run: |
+          $iscc = "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe"
+          if (-not (Test-Path $iscc)) { choco install innosetup --yes --no-progress }
+          & $iscc "/DVersion=$env:KASSA_VERSION" installer\kassasystem.iss
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+
+      - name: Publish
+        if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          cp target/x86_64-win7-windows-msvc/release/KassaSystem.exe target/installer/KassaSystem-Setup.exe .
+          # Only visible to registers once both files are complete.
+          gh release create "v$KASSA_VERSION" KassaSystem.exe KassaSystem-Setup.exe \
+            --target "$GITHUB_SHA" --title "KassaSystem $KASSA_VERSION" --generate-notes --draft
+          gh release edit "v$KASSA_VERSION" --draft=false --latest

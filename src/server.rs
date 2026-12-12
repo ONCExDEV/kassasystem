@@ -1,0 +1,284 @@
+//! Local network server for the phone app: serves the web page and a small
+//! REST/WebSocket API on top of the same data layer as the interface.
+//!
+//! Phones only allow camera access over https, hence the self-signed
+//! certificate. It is kept, so a phone has to accept it only once.
+use crate::catalog::Product;
+use crate::db::{e2s, Db, Res, SharedDb};
+use crate::i18n::{language, tr};
+use axum::extract::ws::{Message, WebSocket, WebSocketUpgrade};
+use axum::extract::{Path, Query, Request, State};
+use axum::http::{header, StatusCode};
+use axum::middleware::{from_fn_with_state, Next};
+use axum::response::{Html, IntoResponse, Response};
+use axum::routing::{get, post, put};
+use axum::{Json, Router};
+use serde_json::{json, Value};
+use std::collections::HashMap;
+use std::net::{IpAddr, Ipv4Addr, SocketAddr, TcpListener, UdpSocket};
+use std::sync::Arc;
+use tokio::sync::broadcast;
+
+const DEFAULT_PORT: u16 = 3939;
+
+/// Tells phones and the interface that something changed.
+#[derive(Clone)]
+pub struct Hub {
+    tx: broadcast::Sender<String>,
+    ui: Arc<dyn Fn(&'static str) + Send + Sync>,
+}
+
+impl Hub {
+    pub fn new(ui: impl Fn(&'static str) + Send + Sync + 'static) -> Self {
+        Hub { tx: broadcast::channel(64).0, ui: Arc::new(ui) }
+    }
+
+    /// Changes made on this computer.
+    pub fn tell_phones(&self, kind: &str, payload: Value) {
+        let _ = self.tx.send(json!({ "type": kind, "payload": payload }).to_string());
+    }
+
+    /// Changes made on a phone.
+    fn tell_all(&self, kind: &'static str, payload: Value) {
+        self.tell_phones(kind, payload);
+        (self.ui)(kind);
+    }
+}
+
+#[derive(Clone)]
+struct App {
+    db: SharedDb,
+    hub: Hub,
+}
+
+struct ApiError(StatusCode, String);
+
+impl IntoResponse for ApiError {
+    fn into_response(self) -> Response {
+        (self.0, Json(json!({ "error": self.1 }))).into_response()
+    }
+}
+
+impl From<String> for ApiError {
+    fn from(e: String) -> Self {
+        ApiError(StatusCode::BAD_REQUEST, e)
+    }
+}
+
+type Api = Result<Json<Value>, ApiError>;
+
+fn out(v: impl serde::Serialize) -> Api {
+    Ok(Json(serde_json::to_value(v).map_err(e2s)?))
+}
+
+fn certificate(dir: &std::path::Path) -> Res<(Vec<u8>, Vec<u8>)> {
+    let (cert, key) = (dir.join("cert.pem"), dir.join("key.pem"));
+    if let (Ok(c), Ok(k)) = (std::fs::read(&cert), std::fs::read(&key)) {
+        return Ok((c, k));
+    }
+    let pair = rcgen::KeyPair::generate().map_err(e2s)?;
+    let mut params = rcgen::CertificateParams::new(vec!["kassasysteem.local".into()]).map_err(e2s)?;
+    params.distinguished_name.push(rcgen::DnType::CommonName, "kassasysteem.local");
+    let now = chrono::Utc::now();
+    let day = |d: chrono::DateTime<chrono::Utc>| {
+        use chrono::Datelike;
+        rcgen::date_time_ymd(d.year(), d.month() as u8, d.day() as u8)
+    };
+    params.not_before = day(now - chrono::Duration::days(1));
+    params.not_after = day(now + chrono::Duration::days(3650));
+    let c = params.self_signed(&pair).map_err(e2s)?;
+    std::fs::create_dir_all(dir).map_err(e2s)?;
+    std::fs::write(&cert, c.pem()).map_err(e2s)?;
+    std::fs::write(&key, pair.serialize_pem()).map_err(e2s)?;
+    Ok((c.pem().into_bytes(), pair.serialize_pem().into_bytes()))
+}
+
+/// Starts in the background and returns the port.
+pub fn start(db: SharedDb, hub: Hub) -> Res<u16> {
+    let dir = db.lock().dir.join("mobile-cert");
+    let (cert, key) = certificate(&dir)?;
+    #[allow(deprecated)] // only a notice about post-quantum keys; ring still runs on Windows 7
+    let _ = rustls::crypto::ring::default_provider().install_default();
+    let listener = (DEFAULT_PORT..=DEFAULT_PORT + 10)
+        .find_map(|p| TcpListener::bind((Ipv4Addr::UNSPECIFIED, p)).ok())
+        .ok_or("no free port")?;
+    let port = listener.local_addr().map_err(e2s)?.port();
+    listener.set_nonblocking(true).map_err(e2s)?;
+    let app = router(App { db, hub });
+    std::thread::Builder::new()
+        .name("phone-server".into())
+        .spawn(move || {
+            let Ok(rt) = tokio::runtime::Builder::new_current_thread().enable_all().build() else { return };
+            rt.block_on(async move {
+                let r = async {
+                    let tls = axum_server::tls_rustls::RustlsConfig::from_pem(cert, key).await.map_err(e2s)?;
+                    axum_server::from_tcp_rustls(listener, tls)
+                        .map_err(e2s)?
+                        .serve(app.into_make_service_with_connect_info::<SocketAddr>())
+                        .await
+                        .map_err(e2s)
+                }
+                .await;
+                if let Err::<(), String>(e) = r {
+                    eprintln!("phone server: {e}");
+                }
+            });
+        })
+        .map_err(e2s)?;
+    Ok(port)
+}
+
+/// Address on which phones on the same network can reach this computer.
+pub fn local_ip() -> IpAddr {
+    // Connecting a UDP socket sends nothing; it only asks Windows for the route.
+    let routed = UdpSocket::bind("0.0.0.0:0")
+        .and_then(|s| s.connect("192.0.2.1:9").and_then(|_| s.local_addr()))
+        .map(|a| a.ip())
+        .ok()
+        .filter(|ip| !ip.is_loopback() && !ip.is_unspecified());
+    routed
+        .or_else(|| {
+            if_addrs::get_if_addrs().ok()?.into_iter().filter(|i| !i.is_loopback()).map(|i| i.ip()).find(IpAddr::is_ipv4)
+        })
+        .unwrap_or(IpAddr::V4(Ipv4Addr::LOCALHOST))
+}
+
+macro_rules! file {
+    ($kind:expr, $path:expr) => {
+        get(|| async { ([(header::CONTENT_TYPE, $kind)], include_bytes!(concat!("../mobile/", $path)).as_slice()) })
+    };
+}
+
+fn router(app: App) -> Router {
+    let api = Router::new()
+        .route("/categories", get(|State(a): State<App>| async move { out(a.db.lock().categories()?) }))
+        .route("/suppliers", get(|State(a): State<App>| async move { out(a.db.lock().suppliers()?) }))
+        .route("/products", get(|State(a): State<App>| async move { out(a.db.lock().products()?) }).post(create_product))
+        .route("/products/barcode/{code}", get(by_barcode))
+        .route("/products/{id}", put(update_product).delete(delete_product))
+        .route("/scan-sessions", get(|State(a): State<App>| async move { out(a.db.lock().sessions()?) }).post(create_session))
+        .route("/scan-sessions/{id}/pause", post(|s: State<App>, p: Path<i64>| set_status(s, p, "paused")))
+        .route("/scan-sessions/{id}/resume", post(|s: State<App>, p: Path<i64>| set_status(s, p, "active")))
+        .route("/scan-sessions/{id}/stop", post(|s: State<App>, p: Path<i64>| set_status(s, p, "stopped")))
+        .route("/scan-sessions/{id}/products", post(add_to_session))
+        .route("/scan-sessions/{id}", axum::routing::delete(delete_session))
+        .layer(from_fn_with_state(app.clone(), auth));
+    Router::new()
+        .route("/", get(index))
+        .route("/index.html", get(index))
+        .route("/css/mobile.css", file!("text/css", "css/mobile.css"))
+        .route("/js/mobile.js", file!("text/javascript", "js/mobile.js"))
+        .route("/js/i18n.js", file!("text/javascript", "js/i18n.js"))
+        .route("/js/vendor/zxing-browser.min.js", file!("text/javascript", "js/vendor/zxing-browser.min.js"))
+        .route("/manifest.json", file!("application/json", "manifest.json"))
+        .route("/icon.svg", file!("image/svg+xml", "icon.svg"))
+        .nest("/api", api)
+        .with_state(app)
+}
+
+async fn auth(State(a): State<App>, req: Request, next: Next) -> Response {
+    let given = req.headers().get(header::AUTHORIZATION).and_then(|h| h.to_str().ok()).and_then(|h| h.strip_prefix("Bearer "));
+    let token = a.db.lock().sync_token().ok();
+    if given.is_none() || given != token.as_deref() {
+        return ApiError(StatusCode::UNAUTHORIZED, tr("Invalid or missing token")).into_response();
+    }
+    next.run(req).await
+}
+
+/// The page itself, or the live connection when a WebSocket is asked for.
+async fn index(
+    State(a): State<App>,
+    Query(q): Query<HashMap<String, String>>,
+    ws: Result<WebSocketUpgrade, axum::extract::ws::rejection::WebSocketUpgradeRejection>,
+) -> Response {
+    match ws {
+        Ok(ws) => {
+            let token = q.get("token").cloned().unwrap_or_default();
+            if a.db.lock().sync_token().ok().as_deref() != Some(&token) {
+                return StatusCode::UNAUTHORIZED.into_response();
+            }
+            ws.on_upgrade(move |s| live(s, a, token))
+        }
+        Err(_) => {
+            let page = include_str!("../mobile/index.html").replace("<html lang=\"en\">", &format!("<html lang=\"{}\">", language()));
+            ([(header::CACHE_CONTROL, "no-cache")], Html(page)).into_response()
+        }
+    }
+}
+
+async fn live(mut socket: WebSocket, a: App, token: String) {
+    let mut rx = a.hub.tx.subscribe();
+    loop {
+        tokio::select! {
+            change = rx.recv() => {
+                // A renewed token disconnects phones that were paired before.
+                let valid = a.db.lock().sync_token().ok().as_deref() == Some(&token);
+                match change {
+                    Ok(text) if valid => if socket.send(Message::Text(text.into())).await.is_err() { break },
+                    Err(broadcast::error::RecvError::Lagged(_)) if valid => {}
+                    _ => break,
+                }
+            }
+            msg = socket.recv() => if !matches!(msg, Some(Ok(_))) { break },
+        }
+    }
+}
+
+async fn by_barcode(State(a): State<App>, Path(code): Path<String>) -> Api {
+    match a.db.lock().product_by_barcode(&code)? {
+        Some(p) => out(p),
+        None => Err(ApiError(StatusCode::NOT_FOUND, tr("Product not found"))),
+    }
+}
+
+async fn create_product(State(a): State<App>, Json(body): Json<Value>) -> Api {
+    let saved = a.db.lock().save_product(&Product::from_json(&body)?)?;
+    a.hub.tell_all("products", json!(saved));
+    out(saved)
+}
+
+async fn update_product(State(a): State<App>, Path(id): Path<i64>, Json(body): Json<Value>) -> Api {
+    let saved = {
+        let db: &Db = &a.db.lock();
+        let old = db.product(id)?.ok_or_else(|| tr("This item no longer exists"))?;
+        // The phone does not know about the tile colour, so keep it.
+        db.save_product(&Product { id, color: old.color, ..Product::from_json(&body)? })?
+    };
+    a.hub.tell_all("products", json!(saved));
+    out(saved)
+}
+
+async fn delete_product(State(a): State<App>, Path(id): Path<i64>) -> Api {
+    a.db.lock().delete_product(id)?;
+    a.hub.tell_all("products", json!({ "deletedId": id }));
+    out(json!({ "ok": true }))
+}
+
+async fn create_session(State(a): State<App>, Json(body): Json<Value>) -> Api {
+    let name = body.get("name").and_then(Value::as_str).unwrap_or("").trim().to_string();
+    if name.is_empty() {
+        return Err(tr("Enter a name").into());
+    }
+    let s = a.db.lock().create_session(&name)?;
+    a.hub.tell_all("scanSessions", json!(s));
+    out(s)
+}
+
+async fn set_status(State(a): State<App>, Path(id): Path<i64>, status: &'static str) -> Api {
+    let s = a.db.lock().set_session_status(id, status)?;
+    a.hub.tell_all("scanSessions", json!(s));
+    out(s)
+}
+
+async fn add_to_session(State(a): State<App>, Path(id): Path<i64>, Json(body): Json<Value>) -> Api {
+    let product = body.get("product_id").and_then(Value::as_i64).ok_or_else(|| tr("Product not found"))?;
+    a.db.lock().session_add(id, &[product])?;
+    a.hub.tell_all("scanSessions", json!({ "touchedSessionId": id }));
+    out(json!({ "ok": true }))
+}
+
+async fn delete_session(State(a): State<App>, Path(id): Path<i64>) -> Api {
+    a.db.lock().delete_session(id)?;
+    a.hub.tell_all("scanSessions", json!({ "deletedId": id }));
+    out(json!({ "ok": true }))
+}

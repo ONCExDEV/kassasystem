@@ -1,0 +1,326 @@
+import { ListView } from "std-widgets.slint";
+import { Theme, Screen, Icons } from "theme.slint";
+import { Act, Logic, State, Card } from "logic.slint";
+import { Button, IconButton, TextField, ScrollBar, Kind } from "widgets.slint";
+
+component ProductCard inherits Rectangle {
+    in property <Card> card;
+    callback clicked;
+    accessible-role: button;
+    accessible-label: card.name;
+    accessible-enabled: !card.sold-out;
+    accessible-action-default => { if (!root.card.sold-out) { root.clicked(); } }
+    border-radius: Theme.radius;
+    // The coloured strip along the top edge.
+    background: card.sold-out ? card.strip.mix(Theme.panel, 0.4) : card.strip;
+    Rectangle {
+        y: 3px;
+        height: parent.height - 3px;
+        border-radius: Theme.radius;
+        border-width: 1px;
+        border-color: area.has-hover && !root.card.sold-out ? Theme.accent : Theme.border;
+        background: area.pressed ? Theme.surface-hover : root.card.quick ? Theme.accent-soft : Theme.panel;
+    }
+    VerticalLayout {
+        padding: 10px;
+        padding-top: 12px;
+        alignment: center;
+        spacing: 6px;
+        opacity: root.card.sold-out ? 0.4 : 1;
+        Text {
+            height: min(self.preferred-height, 63px);
+            text: root.card.name;
+            color: Theme.text;
+            font-size: 15px;
+            font-weight: 600;
+            horizontal-alignment: center;
+            wrap: word-wrap;
+            overflow: elide;
+        }
+        Text {
+            text: root.card.price;
+            color: Theme.muted;
+            font-size: 14px;
+            horizontal-alignment: center;
+            overflow: elide;
+        }
+    }
+    area := TouchArea {
+        enabled: !root.card.sold-out;
+        mouse-cursor: self.enabled ? pointer : not-allowed;
+        clicked => { root.clicked(); }
+    }
+}
+
+component Grid inherits Rectangle {
+    property <length> gap: 12px;
+    property <length> usable: self.width - 16px;
+    property <int> columns: max(1, floor((usable + gap) / ((Screen.width < 1200px ? 155px : 175px) + gap)));
+    property <length> card-width: (usable - (columns - 1) * gap) / columns;
+    list := ListView {
+        width: parent.width;
+        height: parent.height;
+        vertical-scrollbar-policy: always-off;
+        horizontal-scrollbar-policy: always-off;
+        for r in ceil(State.cards.length / root.columns): Rectangle {
+            height: 120px;
+            for c in min(root.columns, State.cards.length - r * root.columns): ProductCard {
+                x: c * (root.card-width + root.gap);
+                y: 0px;
+                width: root.card-width;
+                height: 108px;
+                card: State.cards[r * root.columns + c];
+                clicked => { Logic.act(Act.press-card, r * root.columns + c); }
+            }
+        }
+    }
+    if State.cards-empty: Text {
+        y: ceil(State.cards.length / root.columns) * 120px + 30px;
+        width: parent.width;
+        text: @tr("No products found");
+        color: Theme.muted;
+        font-size: 14px;
+        horizontal-alignment: center;
+    }
+    ScrollBar {
+        x: parent.width - self.width;
+        height: parent.height;
+        content: list.content-height;
+        view: list.visible-height;
+        offset <=> list.content-y;
+    }
+}
+
+component Cart inherits Rectangle {
+    list := ListView {
+        x: 16px;
+        width: parent.width - 16px;
+        height: parent.height;
+        vertical-scrollbar-policy: always-off;
+        horizontal-scrollbar-policy: always-off;
+        for line[i] in State.cart: Rectangle {
+            height: 64px;
+            VerticalLayout {
+                x: 0px;
+                width: list.width - 16px - 92px - 70px - 36px - 24px;
+                height: parent.height;
+                alignment: center;
+                Text {
+                    height: min(self.preferred-height, 38px);
+                    text: line.name;
+                    color: Theme.text;
+                    font-size: 14px;
+                    font-weight: 500;
+                    wrap: word-wrap;
+                    overflow: elide;
+                }
+                Text {
+                    text: line.each;
+                    color: Theme.muted;
+                    font-size: 12px;
+                    overflow: elide;
+                }
+            }
+            Rectangle {
+                x: list.width - 16px - 36px - 70px - 12px - self.width;
+                width: 108px;
+                IconButton { x: 0px; y: (parent.height - self.height) / 2; filled: true; size: 38px; icon: Icons.minus; label: @tr("One less") + " " + line.name; clicked => { Logic.act(Act.cart-less, i); } }
+                Text {
+                    x: 38px;
+                    width: 32px;
+                    height: parent.height;
+                    text: line.quantity;
+                    color: Theme.text;
+                    font-size: line.quantity.character-count > 3 ? 11px : 13px;
+                    font-weight: 600;
+                    horizontal-alignment: center;
+                    vertical-alignment: center;
+                }
+                IconButton { x: 70px; y: (parent.height - self.height) / 2; filled: true; size: 38px; icon: Icons.plus; label: @tr("One more") + " " + line.name; clicked => { Logic.act(Act.cart-more, i); } }
+            }
+            Text {
+                x: list.width - 16px - 36px - 74px;
+                width: 70px;
+                height: parent.height;
+                text: line.total;
+                color: Theme.text;
+                font-size: line.total.character-count > 8 ? 12px : 14px;
+                font-weight: 600;
+                horizontal-alignment: right;
+                vertical-alignment: center;
+            }
+            IconButton {
+                x: list.width - 16px - 34px;
+                y: (parent.height - self.height) / 2;
+                danger: true;
+                icon: Icons.close;
+                label: @tr("Remove") + " " + line.name;
+                clicked => { Logic.act(Act.cart-remove, i); }
+            }
+            Rectangle {
+                y: parent.height - 1px;
+                width: list.width - 16px;
+                x: 0px;
+                height: 1px;
+                background: Theme.divider;
+            }
+        }
+    }
+    property <int> lines: State.cart.length;
+    property <int> before;
+    changed lines => {
+        // Show the product that was just added.
+        if (lines > before && lines * 64px > list.visible-height) {
+            list.content-y = list.visible-height - lines * 64px;
+        }
+        before = lines;
+    }
+    if State.cart.length == 0: VerticalLayout {
+        y: 40px;
+        height: self.preferred-height;
+        spacing: 2px;
+        Text { text: @tr("The cart is empty"); color: Theme.muted; font-size: 15px; horizontal-alignment: center; }
+        Text { text: @tr("Scan or tap a product"); color: Theme.muted; font-size: 15px; horizontal-alignment: center; }
+    }
+    ScrollBar {
+        x: parent.width - self.width - 2px;
+        height: parent.height;
+        content: list.content-height;
+        view: list.visible-height;
+        offset <=> list.content-y;
+    }
+}
+
+export component RegisterPage inherits HorizontalLayout {
+    public function focus-scan() { scan.grab(); }
+    public function focus-search() { search.grab(); search.select-all(); }
+
+    VerticalLayout {
+        padding: 16px;
+        padding-right: 8px;
+        spacing: 12px;
+        horizontal-stretch: 1;
+        FlexboxLayout {
+            vertical-stretch: 0;
+            spacing: 10px;
+            flex-wrap: wrap;
+            for chip in State.chips: Rectangle {
+                accessible-role: button;
+                accessible-label: chip.name;
+                accessible-action-default => { touch.clicked(); }
+                height: 42px;
+                width: min(260px, words.preferred-width + 36px);
+                border-radius: Theme.radius;
+                background: chip.color;
+                opacity: State.chip == chip.id || touch.has-hover ? 1 : 0.82;
+                border-width: State.chip == chip.id ? 3px : 0px;
+                border-color: #00000038;
+                words := Text {
+                    x: 18px;
+                    width: parent.width - 36px;
+                    height: parent.height;
+                    text: chip.name;
+                    color: white;
+                    font-size: 14px;
+                    font-weight: 600;
+                    horizontal-alignment: center;
+                    vertical-alignment: center;
+                    overflow: elide;
+                }
+                touch := TouchArea {
+                    mouse-cursor: pointer;
+                    clicked => { Logic.act(Act.choose-category, chip.id); }
+                }
+            }
+        }
+        HorizontalLayout {
+            padding-right: 16px;
+            vertical-stretch: 0;
+            search := TextField {
+                placeholder: @tr("Search product... (F3)");
+                edited(t) => { Logic.say(Act.search, 0, t); }
+            }
+        }
+        Grid { vertical-stretch: 1; }
+    }
+
+    Rectangle {
+        width: Screen.width < 1200px ? 380px : 400px;
+        background: Theme.panel;
+        Rectangle { x: 0px; width: 1px; background: Theme.border; }
+        VerticalLayout {
+            padding-left: 1px;
+            Rectangle {
+                height: 68px;
+                Text {
+                    x: 16px;
+                    height: parent.height;
+                    text: @tr("Cart");
+                    color: Theme.text;
+                    font-size: 16px;
+                    font-weight: 700;
+                    vertical-alignment: center;
+                }
+                Button {
+                    x: parent.width - self.width - 16px;
+                    y: (parent.height - self.height) / 2;
+                    width: self.min-width;
+                    height: 40px;
+                    text: @tr("Clear");
+                    clicked => { Logic.act(Act.clear-cart, 0); }
+                }
+                Rectangle { y: parent.height - 1px; height: 1px; background: Theme.border; }
+            }
+            HorizontalLayout {
+                padding: 16px;
+                padding-top: 10px;
+                padding-bottom: 8px;
+                scan := TextField {
+                    placeholder: @tr("Scan barcode or type code + Enter");
+                    accepted(t) => { self.text = ""; Logic.say(Act.scan, 0, t); }
+                }
+            }
+            Cart { vertical-stretch: 1; min-height: 80px; }
+            Rectangle { height: 1px; background: Theme.border; }
+            VerticalLayout {
+                padding: 12px;
+                padding-left: 16px;
+                padding-right: 16px;
+                spacing: 3px;
+                if State.discount != "": HorizontalLayout {
+                    Text { text: @tr("Discount"); color: Theme.muted; font-size: 14px; }
+                    Text { text: State.discount; color: Theme.muted; font-size: 14px; horizontal-alignment: right; }
+                }
+                HorizontalLayout {
+                    Text { text: @tr("Total"); color: Theme.text; font-size: 22px; font-weight: 700; }
+                    Text { text: State.total; color: Theme.text; font-size: 22px; font-weight: 700; horizontal-alignment: right; }
+                }
+                HorizontalLayout {
+                    Text { text: @tr("VAT"); color: Theme.muted; font-size: 12px; }
+                    Text { text: State.vat; color: Theme.muted; font-size: 12px; horizontal-alignment: right; }
+                }
+            }
+            Rectangle { height: 1px; background: Theme.border; }
+            VerticalLayout {
+                padding: 12px;
+                padding-left: 16px;
+                padding-right: 16px;
+                spacing: 8px;
+                HorizontalLayout {
+                    spacing: 8px;
+                    Button { text: @tr("Discount"); fill: true; pad: 4px; font-size: 13px; clicked => { Logic.act(Act.open-discount, 0); } }
+                    Button { text: @tr("Park"); fill: true; pad: 4px; font-size: 13px; clicked => { Logic.act(Act.open-park, 0); } }
+                    Button { text: @tr("Parked"); fill: true; pad: 4px; font-size: 13px; clicked => { Logic.act(Act.open-parked, 0); } }
+                    Button { text: @tr("Return"); fill: true; pad: 4px; font-size: 13px; clicked => { Logic.act(Act.open-refund, 0); } }
+                }
+                Button { text: @tr("Receipt history"); font-size: 13px; clicked => { Logic.act(Act.open-history, 0); } }
+                HorizontalLayout {
+                    padding-top: 8px;
+                    spacing: 10px;
+                    Button { height: 50px; fill: true; text: @tr("Open drawer"); clicked => { Logic.act(Act.open-drawer, 0); } }
+                    Button { height: 50px; fill: true; text: @tr("Pay"); kind: Kind.primary; font-size: 16px; enabled: State.cart.length > 0; clicked => { Logic.act(Act.open-pay, 0); } }
+                }
+            }
+        }
+    }
+}

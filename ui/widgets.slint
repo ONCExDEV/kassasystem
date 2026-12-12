@@ -1,0 +1,997 @@
+// Small set of own widgets. Buttons never take the keyboard focus, so the
+// barcode scanner keeps typing into the scan field.
+import { ListView } from "std-widgets.slint";
+import { Theme, Screen, Icons } from "theme.slint";
+import { Act, Logic, Line, State } from "logic.slint";
+
+export component Icon inherits Rectangle {
+    in property <string> path;
+    in property <color> tint: Theme.text;
+    in property <length> size: 20px;
+    in property <length> thickness: size / 12;
+    width: size;
+    height: size;
+    Path {
+        width: parent.width;
+        height: parent.height;
+        viewbox-width: 24;
+        viewbox-height: 24;
+        commands: root.path;
+        stroke: root.tint;
+        stroke-width: root.thickness;
+        stroke-line-cap: round;
+    }
+}
+
+export enum Kind { primary, secondary, danger, success, plain }
+
+export component Button inherits Rectangle {
+    in property <string> text;
+    in property <Kind> kind: secondary;
+    in property <bool> enabled: true;
+    in property <bool> selected;
+    in property <string> icon;
+    in property <length> font-size: 14px;
+    in property <length> pad: 16px;
+    /// Shares the width of the row equally with the other buttons that fill.
+    in property <bool> fill;
+    callback clicked;
+
+    property <color> fg: kind == Kind.primary ? Theme.on-accent : kind == Kind.danger || kind == Kind.success ? #ffffff : Theme.text;
+
+    accessible-role: button;
+    accessible-label: text;
+    accessible-enabled: enabled;
+    accessible-action-default => { if (root.enabled) { root.clicked(); } }
+
+    min-height: 40px;
+    preferred-height: 40px;
+    min-width: fill ? 60px : lay.min-width;
+    preferred-width: self.min-width;
+    horizontal-stretch: fill ? 1 : 0;
+    vertical-stretch: 0;
+    border-radius: Theme.radius;
+    border-width: selected ? 2px : kind == Kind.plain ? 1px : 0px;
+    border-color: selected ? Theme.accent : Theme.border;
+    opacity: enabled ? 1 : 0.45;
+    background: kind == Kind.primary ? (area.has-hover ? Theme.accent-hover : Theme.accent)
+        : kind == Kind.danger ? (area.has-hover ? #ee5a5f : #e5484d)
+        : kind == Kind.success ? Theme.success
+        : kind == Kind.plain ? (area.has-hover ? Theme.surface : Theme.raised)
+        : selected ? Theme.accent-soft
+        : area.has-hover ? Theme.surface-hover : Theme.surface;
+
+    area := TouchArea {
+        enabled: root.enabled;
+        mouse-cursor: pointer;
+        clicked => { root.clicked(); }
+    }
+
+    Rectangle {
+        border-radius: parent.border-radius;
+        background: area.pressed ? #00000018 : transparent;
+    }
+
+    lay := HorizontalLayout {
+        padding-left: root.pad;
+        padding-right: root.pad;
+        padding-top: 6px;
+        padding-bottom: 6px;
+        alignment: root.icon != "" ? center : stretch;
+        if root.icon != "": VerticalLayout {
+            alignment: center;
+            Icon { path: root.icon; tint: root.fg; size: 18px; }
+        }
+        if root.text != "" && root.icon == "": Text {
+            text: root.text;
+            color: root.fg;
+            font-size: root.font-size;
+            font-weight: 600;
+            horizontal-alignment: center;
+            vertical-alignment: center;
+            wrap: no-wrap;
+        }
+    }
+}
+
+/// Square button with only an icon.
+export component IconButton inherits Rectangle {
+    in property <string> icon;
+    in property <string> label;
+    in property <length> size: 36px;
+    in property <length> icon-size: 18px;
+    in property <bool> filled;
+    in property <bool> danger;
+    in property <color> tint: Theme.muted;
+    callback clicked;
+    accessible-role: button;
+    accessible-label: label;
+    accessible-action-default => { root.clicked(); }
+    width: size;
+    height: size;
+    border-radius: 8px;
+    border-width: filled ? 1px : 0px;
+    border-color: Theme.border;
+    background: area.has-hover ? (danger ? Theme.danger-soft : Theme.surface-hover) : filled ? Theme.surface : transparent;
+    area := TouchArea {
+        mouse-cursor: pointer;
+        clicked => { root.clicked(); }
+    }
+    Icon {
+        x: (parent.width - self.width) / 2;
+        y: (parent.height - self.height) / 2;
+        path: root.icon;
+        size: root.icon-size;
+        tint: area.has-hover ? (root.danger ? Theme.danger : Theme.text) : root.filled ? Theme.text : root.tint;
+    }
+}
+
+export component TextField inherits Rectangle {
+    in-out property <string> text <=> input.text;
+    /// Text from a list; keeps following the list after somebody typed here.
+    in property <string> value;
+    changed value => { if (input.text != value) { input.text = value; } }
+    init => { if (value != "") { input.text = value; } }
+    in property <string> placeholder;
+    in property <string> label;
+    in property <bool> enabled: true;
+    in property <bool> read-only;
+    in property <bool> autofocus;
+    in property <bool> centered;
+    /// 0 = no limit
+    in property <int> max-length: 0;
+    in property <bool> digits-only;
+    out property <bool> focused: input.has-focus;
+    callback edited(string);
+    callback accepted(string);
+    public function grab() { input.focus(); }
+    public function select-all() { input.select-all(); }
+
+    height: 42px;
+    min-width: 60px;
+    horizontal-stretch: 1;
+    border-radius: 8px;
+    border-width: input.has-focus ? 2px : 1px;
+    border-color: input.has-focus ? Theme.accent : Theme.border;
+    background: enabled && !read-only ? Theme.panel : Theme.raised;
+    opacity: enabled ? 1 : 0.6;
+    clip: true;
+
+    TouchArea {
+        enabled: root.enabled;
+        mouse-cursor: MouseCursor.text;
+        clicked => { input.focus(); }
+    }
+    Text {
+        x: 12px;
+        width: parent.width - 24px;
+        height: parent.height;
+        visible: input.text == "";
+        text: root.placeholder;
+        color: Theme.muted.with-alpha(0.75);
+        font-size: 14px;
+        vertical-alignment: center;
+        horizontal-alignment: root.centered ? center : left;
+        overflow: elide;
+    }
+    Rectangle {
+        x: 12px;
+        width: parent.width - 24px;
+        height: parent.height;
+        clip: true;
+        input := TextInput {
+            property <length> shift;
+            x: min(0px, max(parent.width - self.width, self.shift));
+            accessible-role: text-input;
+            accessible-label: root.label != "" ? root.label : root.placeholder;
+            accessible-value: self.text;
+            accessible-enabled: root.enabled;
+            width: max(parent.width, self.preferred-width + 4px);
+            height: parent.height;
+            enabled: root.enabled;
+            read-only: root.read-only;
+            single-line: true;
+            color: Theme.text;
+            selection-background-color: Theme.accent;
+            selection-foreground-color: Theme.on-accent;
+            font-size: 14px;
+            vertical-alignment: center;
+            horizontal-alignment: root.centered ? center : left;
+            cursor-position-changed(p) => {
+                // Keep the text cursor visible in long texts.
+                if (p.x + self.shift < 0px) {
+                    self.shift = -p.x;
+                } else if (p.x + self.shift > parent.width - 4px) {
+                    self.shift = parent.width - 4px - p.x;
+                }
+            }
+            edited => {
+                if (root.digits-only) { self.text = Logic.digits(self.text, root.max-length); }
+                root.edited(self.text);
+            }
+            accepted => { root.accepted(self.text); }
+            changed has-focus => { if (self.has-focus) { self.select-all(); } }
+        }
+    }
+    Timer {
+        interval: 1ms;
+        running: root.autofocus;
+        triggered => { self.running = false; input.focus(); }
+    }
+}
+
+/// Label above something.
+export component Field inherits VerticalLayout {
+    in property <string> label;
+    spacing: 6px;
+    alignment: start;
+    horizontal-stretch: 1;
+    preferred-width: 100px;
+    Text {
+        text: root.label;
+        color: Theme.muted;
+        font-size: 13px;
+        font-weight: 600;
+        overflow: elide;
+    }
+    @children
+}
+
+export component Check inherits Rectangle {
+    in property <string> text;
+    in property <string> label: text;
+    in-out property <bool> checked;
+    in property <bool> enabled: true;
+    in property <bool> round;
+    callback toggled(bool);
+    accessible-role: checkbox;
+    accessible-label: label;
+    accessible-checkable: true;
+    accessible-checked: checked;
+    accessible-action-default => { area.clicked(); }
+    min-height: 30px;
+    preferred-height: max(30px, words.preferred-height + 6px);
+    min-width: text == "" ? 22px : 60px;
+    preferred-width: text == "" ? 22px : words.preferred-width + 32px;
+    vertical-stretch: 0;
+    opacity: enabled ? 1 : 0.45;
+    Rectangle {
+        x: 0px;
+        y: (parent.height - self.height) / 2;
+        width: 20px;
+        height: 20px;
+        border-radius: root.round ? 10px : 5px;
+        border-width: root.checked ? 0px : 2px;
+        border-color: Theme.muted.with-alpha(0.7);
+        background: root.checked ? Theme.accent : Theme.panel;
+        if root.checked && !root.round: Icon {
+            x: 2px;
+            y: 2px;
+            size: 16px;
+            thickness: 2px;
+            path: Icons.check;
+            tint: Theme.on-accent;
+        }
+        if root.checked && root.round: Rectangle {
+            width: 8px;
+            height: 8px;
+            border-radius: 4px;
+            background: Theme.on-accent;
+        }
+    }
+    words := Text {
+        x: 30px;
+        width: root.width - 30px;
+        height: root.height;
+        visible: root.text != "";
+        text: root.text;
+        color: Theme.text;
+        font-size: 14px;
+        vertical-alignment: center;
+        wrap: word-wrap;
+    }
+    area := TouchArea {
+        enabled: root.enabled;
+        mouse-cursor: pointer;
+        clicked => {
+            if (root.round) {
+                if (!root.checked) { root.toggled(true); }
+            } else {
+                root.checked = !root.checked;
+                root.toggled(root.checked);
+            }
+        }
+    }
+}
+
+/// Always visible, wide enough for a touch screen.
+export component ScrollBar inherits Rectangle {
+    in property <length> content;
+    in property <length> view;
+    in-out property <length> offset;
+    property <length> thumb: max(40px, view / content * self.height);
+    property <length> grabbed;
+    width: 12px;
+    visible: content > view + 1px;
+    TouchArea {
+        clicked => {
+            root.offset = -min(root.content - root.view, max(0px,
+                (self.pressed-y - root.thumb / 2) / (root.height - root.thumb) * (root.content - root.view)));
+        }
+    }
+    Rectangle {
+        x: 2px;
+        width: 8px;
+        height: root.thumb;
+        y: root.content > root.view ? -root.offset / (root.content - root.view) * (root.height - root.thumb) : 0px;
+        border-radius: 4px;
+        background: drag.has-hover || drag.pressed ? Theme.muted : Theme.scrollbar;
+        drag := TouchArea {
+            x: -2px;
+            width: 12px;
+            moved => {
+                root.offset = -min(root.content - root.view, max(0px,
+                    -root.offset + (self.mouse-y - self.pressed-y) / (root.height - root.thumb) * (root.content - root.view)));
+            }
+        }
+    }
+}
+
+/// Page that scrolls when its contents do not fit.
+export component Scroll inherits Rectangle {
+    in property <length> pad: 20px;
+    in property <length> spacing: 20px;
+    out property <length> inner-width: flick.width - (2 * pad);
+    in-out property <length> offset <=> flick.content-y;
+    vertical-stretch: 1;
+    horizontal-stretch: 1;
+    min-height: 60px;
+    flick := Flickable {
+        width: parent.width;
+        height: parent.height;
+        content-width: self.width;
+        content-height: max(self.height, inner.preferred-height);
+        inner := VerticalLayout {
+            width: flick.width;
+            padding: root.pad;
+            spacing: root.spacing;
+            alignment: start;
+            @children
+        }
+    }
+    ScrollBar {
+        x: parent.width - self.width - 2px;
+        height: parent.height;
+        content: flick.content-height;
+        view: flick.height;
+        offset <=> flick.content-y;
+    }
+}
+
+export component Select inherits Rectangle {
+    in property <[string]> options;
+    in-out property <int> index;
+    in property <string> label;
+    in property <bool> enabled: true;
+    callback chosen(int);
+    property <length> row-height: 38px;
+    property <length> list-height: min(options.length * row-height, 304px) + 8px;
+    property <bool> above: root.absolute-position.y + root.height + list-height + 8px > Screen.height;
+
+    accessible-role: combobox;
+    accessible-label: label;
+    accessible-value: options[index];
+    accessible-action-default => { popup.show(); }
+
+    height: 42px;
+    min-width: 90px;
+    horizontal-stretch: 1;
+    border-radius: 8px;
+    border-width: 1px;
+    border-color: area.has-hover ? Theme.accent : Theme.border;
+    background: Theme.panel;
+    opacity: enabled ? 1 : 0.6;
+    HorizontalLayout {
+        padding-left: 12px;
+        padding-right: 8px;
+        spacing: 6px;
+        Text {
+            text: root.index >= 0 && root.index < root.options.length ? root.options[root.index] : "";
+            color: Theme.text;
+            font-size: 14px;
+            vertical-alignment: center;
+            overflow: elide;
+            horizontal-stretch: 1;
+            min-width: 0px;
+        }
+        VerticalLayout {
+            alignment: center;
+            Icon { path: Icons.down; size: 18px; tint: Theme.muted; }
+        }
+    }
+    area := TouchArea {
+        enabled: root.enabled;
+        mouse-cursor: pointer;
+        clicked => { popup.show(); }
+    }
+    popup := PopupWindow {
+        x: 0px;
+        y: root.above ? -root.list-height - 4px : root.height + 4px;
+        width: root.width;
+        height: root.list-height;
+        close-policy: close-on-click-outside;
+        Rectangle {
+            background: Theme.panel;
+            border-width: 1px;
+            border-color: Theme.muted;
+            border-radius: 8px;
+            list := ListView {
+                x: 4px;
+                y: 4px;
+                width: parent.width - 8px;
+                height: parent.height - 8px;
+                vertical-scrollbar-policy: always-off;
+                horizontal-scrollbar-policy: always-off;
+                for o[i] in root.options: Rectangle {
+                    height: root.row-height;
+                    border-radius: 6px;
+                    background: i == root.index ? Theme.accent-soft : row.has-hover ? Theme.surface : transparent;
+                    accessible-role: list-item;
+                    accessible-label: o;
+                    Text {
+                        x: 10px;
+                        width: parent.width - 30px;
+                        height: parent.height;
+                        text: o;
+                        color: Theme.text;
+                        font-size: 14px;
+                        font-weight: i == root.index ? 600 : 400;
+                        vertical-alignment: center;
+                        overflow: elide;
+                    }
+                    row := TouchArea {
+                        mouse-cursor: pointer;
+                        clicked => {
+                            root.index = i;
+                            root.chosen(i);
+                            popup.close();
+                        }
+                    }
+                }
+            }
+            ScrollBar {
+                x: parent.width - self.width - 4px;
+                y: 4px;
+                height: parent.height - 8px;
+                content: list.content-height;
+                view: list.visible-height;
+                offset <=> list.content-y;
+            }
+        }
+    }
+}
+
+/// Date as yyyy-mm-dd with a month calendar.
+export component DateField inherits Rectangle {
+    in-out property <string> date;
+    in property <string> label;
+    callback chosen(string);
+    property <int> year: 2000;
+    property <int> month: 1;
+    property <[int]> days;
+    accessible-role: button;
+    accessible-label: label;
+    accessible-value: date;
+    width: 150px;
+    height: 42px;
+    border-radius: 8px;
+    border-width: 1px;
+    border-color: area.has-hover ? Theme.accent : Theme.border;
+    background: Theme.panel;
+    function open() {
+        year = Logic.date-part(date, 0);
+        month = Logic.date-part(date, 1);
+        days = Logic.month-days(year, month);
+        popup.show();
+    }
+    function step(n: int) {
+        if (month + n < 1) { year -= 1; month = 12; }
+        else if (month + n > 12) { year += 1; month = 1; }
+        else { month += n; }
+        days = Logic.month-days(year, month);
+    }
+    HorizontalLayout {
+        padding-left: 12px;
+        padding-right: 10px;
+        spacing: 6px;
+        Text {
+            text: Logic.show-date(root.date);
+            color: Theme.text;
+            font-size: 14px;
+            vertical-alignment: center;
+            horizontal-stretch: 1;
+        }
+        VerticalLayout {
+            alignment: center;
+            Icon { path: Icons.calendar; size: 18px; tint: Theme.muted; }
+        }
+    }
+    area := TouchArea {
+        mouse-cursor: pointer;
+        clicked => { root.open(); }
+    }
+    popup := PopupWindow {
+        x: 0px;
+        y: root.height + 4px;
+        width: 300px;
+        height: 324px;
+        close-policy: close-on-click-outside;
+        Rectangle {
+            background: Theme.panel;
+            border-width: 1px;
+            border-color: Theme.muted;
+            border-radius: 10px;
+            IconButton { x: 10px; y: 8px; icon: Icons.left; label: @tr("Previous month"); clicked => { root.step(-1); } }
+            IconButton { x: parent.width - 46px; y: 8px; icon: Icons.right; label: @tr("Next month"); clicked => { root.step(1); } }
+            Text {
+                x: 50px;
+                y: 8px;
+                width: parent.width - 100px;
+                height: 36px;
+                text: Logic.month-name(root.month) + " " + root.year;
+                color: Theme.text;
+                font-size: 15px;
+                font-weight: 600;
+                horizontal-alignment: center;
+                vertical-alignment: center;
+            }
+            for i in 7: Text {
+                x: 10px + i * 40px;
+                y: 48px;
+                width: 40px;
+                height: 24px;
+                text: Logic.weekday(i);
+                color: Theme.muted;
+                font-size: 12px;
+                font-weight: 600;
+                horizontal-alignment: center;
+                vertical-alignment: center;
+            }
+            for d[i] in root.days: Rectangle {
+                property <string> iso: d > 0 ? Logic.iso-date(root.year, root.month, d) : "";
+                x: 11px + mod(i, 7) * 40px;
+                y: 74px + floor(i / 7) * 40px;
+                width: 38px;
+                height: 38px;
+                border-radius: 8px;
+                background: d > 0 && self.iso == root.date ? Theme.accent : cell.has-hover ? Theme.surface-hover : transparent;
+                Text {
+                    width: parent.width;
+                    height: parent.height;
+                    text: d > 0 ? d : "";
+                    color: parent.iso == root.date ? Theme.on-accent : Theme.text;
+                    font-size: 14px;
+                    horizontal-alignment: center;
+                    vertical-alignment: center;
+                }
+                cell := TouchArea {
+                    enabled: d > 0;
+                    clicked => {
+                        root.date = parent.iso;
+                        root.chosen(root.date);
+                        popup.close();
+                    }
+                }
+            }
+        }
+    }
+}
+
+component KeyButton inherits Rectangle {
+    in property <string> text;
+    callback clicked;
+    accessible-role: button;
+    accessible-label: text;
+    accessible-action-default => { root.clicked(); }
+    height: 50px;
+    min-width: 50px;
+    horizontal-stretch: 1;
+    border-radius: Theme.radius;
+    border-width: 1px;
+    border-color: Theme.border;
+    background: area.pressed ? Theme.surface-hover : area.has-hover ? Theme.surface : Theme.raised;
+    if root.text != "<": Text {
+        width: parent.width;
+        height: parent.height;
+        text: root.text;
+        color: Theme.text;
+        font-size: 18px;
+        font-weight: 600;
+        horizontal-alignment: center;
+        vertical-alignment: center;
+    }
+    if root.text == "<": Icon {
+        x: (parent.width - self.width) / 2;
+        y: (parent.height - self.height) / 2;
+        path: Icons.backspace;
+        size: 22px;
+    }
+    area := TouchArea {
+        mouse-cursor: pointer;
+        clicked => { root.clicked(); }
+    }
+}
+
+export component NumPad inherits VerticalLayout {
+    /// "0".."9", "C" or "<"
+    callback key(string);
+    spacing: 8px;
+    property <[string]> keys: ["1", "2", "3", "4", "5", "6", "7", "8", "9", "C", "0", "<"];
+    for r in 4: HorizontalLayout {
+        spacing: 8px;
+        for c in 3: KeyButton {
+            text: root.keys[r * 3 + c];
+            clicked => { root.key(self.text); }
+        }
+    }
+}
+
+/// Big amount above a number pad.
+export component AmountBox inherits Rectangle {
+    in property <string> text;
+    height: 60px;
+    border-radius: Theme.radius;
+    border-width: 2px;
+    border-color: Theme.accent;
+    background: Theme.panel;
+    Text {
+        x: 14px;
+        width: parent.width - 28px;
+        height: parent.height;
+        text: root.text;
+        color: Theme.text;
+        font-size: 26px;
+        horizontal-alignment: right;
+        vertical-alignment: center;
+        overflow: elide;
+    }
+}
+
+export component PinDots inherits HorizontalLayout {
+    in property <int> filled;
+    in property <int> count: 4;
+    alignment: center;
+    spacing: 12px;
+    for i in max(count, filled): Rectangle {
+        width: 16px;
+        height: 16px;
+        border-radius: 8px;
+        border-width: 2px;
+        border-color: i < root.filled ? Theme.accent : Theme.muted.with-alpha(0.6);
+        background: i < root.filled ? Theme.accent : transparent;
+    }
+}
+
+export component Panel inherits Rectangle {
+    in property <string> title;
+    /// Space taken by buttons in the header.
+    in property <length> header-space: 0px;
+    in property <length> body-padding: 18px;
+    background: Theme.panel;
+    border-radius: 14px;
+    border-width: 1px;
+    border-color: Theme.border;
+    VerticalLayout {
+        Rectangle {
+            height: 64px;
+            vertical-stretch: 0;
+            Text {
+                x: 18px;
+                width: max(0px, parent.width - 36px - root.header-space);
+                height: parent.height;
+                text: root.title;
+                color: Theme.text;
+                font-size: 16px;
+                font-weight: 700;
+                vertical-alignment: center;
+                overflow: elide;
+            }
+            Rectangle {
+                y: parent.height - 1px;
+                height: 1px;
+                background: Theme.border;
+            }
+        }
+        VerticalLayout {
+            padding: root.body-padding;
+            spacing: 14px;
+            vertical-stretch: 1;
+            @children
+        }
+    }
+}
+
+export component Hint inherits Text {
+    color: Theme.muted;
+    font-size: 14px;
+    wrap: word-wrap;
+}
+
+export struct Column {
+    title: string,
+    /// Fixed width, or 0 to share the remaining space.
+    width: length,
+    share: float,
+    right: bool,
+}
+
+/// Table with an optional pencil, text button or two buttons per row.
+export component Table inherits Rectangle {
+    in property <[Column]> columns;
+    in property <[Line]> lines;
+    in property <string> empty;
+    in property <bool> pencil;
+    in property <string> first;
+    in property <string> second;
+    in property <length> buttons-width: pencil ? 48px : 0px;
+    callback open(int);
+    callback extra(int);
+
+    property <length> line-height: first != "" ? 52px : 40px;
+    property <float> shares: columns[0].share + columns[1].share + columns[2].share + columns[3].share + columns[4].share + columns[5].share;
+    property <length> fixed: columns[0].width + columns[1].width + columns[2].width + columns[3].width + columns[4].width + columns[5].width;
+    property <length> free: max(0px, self.width - 20px - buttons-width - fixed);
+    pure function wide(c: Column) -> length { return c.width + free * (shares > 0 ? c.share / shares : 0); }
+    pure function at(i: int) -> length {
+        return 4px + (i > 0 ? wide(columns[0]) : 0px) + (i > 1 ? wide(columns[1]) : 0px) + (i > 2 ? wide(columns[2]) : 0px)
+            + (i > 3 ? wide(columns[3]) : 0px) + (i > 4 ? wide(columns[4]) : 0px);
+    }
+
+    preferred-height: 38px + max(1, lines.length) * line-height;
+    min-height: 78px;
+    vertical-stretch: 1;
+    clip: true;
+
+    for c[i] in root.columns: Text {
+        x: root.at(i) + 8px;
+        y: 0px;
+        width: root.wide(c) - 16px;
+        height: 36px;
+        visible: self.width > 0px;
+        text: c.title;
+        color: Theme.muted;
+        font-size: 13.5px;
+        font-weight: 600;
+        vertical-alignment: center;
+        horizontal-alignment: c.right ? right : left;
+        overflow: elide;
+    }
+    Rectangle {
+        y: 37px;
+        height: 1px;
+        background: Theme.border;
+    }
+    if root.lines.length == 0: Text {
+        y: 38px;
+        width: parent.width;
+        height: 40px;
+        text: root.empty;
+        color: Theme.muted;
+        font-size: 13.5px;
+        horizontal-alignment: center;
+        vertical-alignment: center;
+        overflow: elide;
+    }
+    list := ListView {
+        y: 38px;
+        width: parent.width;
+        height: parent.height - 38px;
+        vertical-scrollbar-policy: always-off;
+        horizontal-scrollbar-policy: always-off;
+        for line[n] in root.lines: Rectangle {
+            height: root.line-height;
+            background: hover.has-hover ? Theme.raised : transparent;
+            hover := TouchArea {
+                double-clicked => { if (root.pencil) { root.open(line.id); } }
+            }
+            for c[i] in root.columns: Text {
+                x: root.at(i) + 8px;
+                width: root.wide(c) - 16px;
+                height: parent.height;
+                visible: self.width > 0px;
+                text: line.cells[i];
+                color: line.alert == i ? Theme.danger : Theme.text;
+                font-weight: line.alert == i ? 600 : 400;
+                font-size: 13.5px;
+                vertical-alignment: center;
+                horizontal-alignment: c.right ? right : left;
+                overflow: elide;
+            }
+            if root.pencil: IconButton {
+                x: root.width - 20px - 40px;
+                y: (parent.height - self.height) / 2;
+                icon: Icons.pencil;
+                icon-size: 16px;
+                label: @tr("Edit") + " " + line.cells[0];
+                clicked => { root.open(line.id); }
+            }
+            if root.first != "": HorizontalLayout {
+                x: root.width - 20px - root.buttons-width;
+                y: 6px;
+                width: root.buttons-width;
+                height: parent.height - 12px;
+                spacing: 8px;
+                alignment: end;
+                Button { text: root.first; font-size: 13px; pad: 12px; clicked => { root.open(line.id); } }
+                if root.second != "": Button { text: root.second; kind: danger; font-size: 13px; pad: 12px; clicked => { root.extra(line.id); } }
+            }
+            Rectangle {
+                y: parent.height - 1px;
+                height: 1px;
+                background: Theme.divider;
+            }
+        }
+    }
+    ScrollBar {
+        x: parent.width - self.width;
+        y: 40px;
+        height: parent.height - 40px;
+        content: list.content-height;
+        view: list.visible-height;
+        offset <=> list.content-y;
+    }
+}
+
+export component Tabs inherits Rectangle {
+    in property <[string]> titles;
+    in-out property <int> index;
+    callback chosen(int);
+    height: 54px;
+    vertical-stretch: 0;
+    Rectangle {
+        y: parent.height - 1px;
+        height: 1px;
+        background: Theme.border;
+    }
+    HorizontalLayout {
+        padding-left: 20px;
+        padding-top: 12px;
+        spacing: 4px;
+        alignment: start;
+        for t[i] in root.titles: Rectangle {
+            accessible-role: tab;
+            accessible-label: t;
+            accessible-action-default => { area.clicked(); }
+            HorizontalLayout {
+                padding-left: 16px;
+                padding-right: 16px;
+                Text {
+                    text: t;
+                    color: i == root.index ? Theme.accent : area.has-hover ? Theme.text : Theme.muted;
+                    font-size: 14px;
+                    font-weight: 600;
+                    vertical-alignment: center;
+                }
+            }
+            Rectangle {
+                y: parent.height - 2px;
+                height: 2px;
+                background: i == root.index ? Theme.accent : transparent;
+            }
+            area := TouchArea {
+                mouse-cursor: pointer;
+                clicked => { root.index = i; root.chosen(i); }
+            }
+        }
+    }
+}
+
+/// Two or three choices next to each other.
+export component Switch inherits Rectangle {
+    in property <[string]> titles;
+    in-out property <int> index;
+    callback chosen(int);
+    height: 48px;
+    border-radius: Theme.radius;
+    background: Theme.surface;
+    HorizontalLayout {
+        padding: 4px;
+        spacing: 4px;
+        for t[i] in root.titles: Rectangle {
+            horizontal-stretch: 1;
+            border-radius: 8px;
+            background: i == root.index ? Theme.accent : area.has-hover ? Theme.surface-hover : transparent;
+            accessible-role: button;
+            accessible-label: t;
+            accessible-action-default => { area.clicked(); }
+            Text {
+                width: parent.width;
+                height: parent.height;
+                text: t;
+                color: i == root.index ? Theme.on-accent : Theme.muted;
+                font-size: 14px;
+                font-weight: 600;
+                horizontal-alignment: center;
+                vertical-alignment: center;
+            }
+            area := TouchArea {
+                mouse-cursor: pointer;
+                clicked => { root.index = i; root.chosen(i); }
+            }
+        }
+    }
+}
+
+/// Dimmed background with a dialog in the middle; scrolls on low screens.
+export component Dialog inherits Rectangle {
+    in property <string> title;
+    in property <length> dialog-width: 420px;
+    in property <bool> closable: true;
+    callback enter;
+    callback escape;
+    /// Digits, "<" and "C" typed on the keyboard.
+    callback typed(string);
+    background: #0f141e73;
+    width: 100%;
+    height: 100%;
+    TouchArea { clicked => { if (root.closable) { root.escape(); } } }
+    Rectangle {
+        x: (parent.width - self.width) / 2;
+        y: (parent.height - self.height) / 2;
+        width: min(root.dialog-width, parent.width - 24px);
+        height: min(inner.preferred-height, parent.height - 24px);
+        background: Theme.panel;
+        border-radius: 14px;
+        border-width: 1px;
+        border-color: Theme.border;
+        clip: true;
+        TouchArea { }
+        keys := FocusScope {
+            key-pressed(event) => {
+                if (event.text == Key.Escape) { root.escape(); return accept; }
+                if (event.text == Key.Return) { root.enter(); return accept; }
+                if (event.text == Key.Backspace) { root.typed("<"); return accept; }
+                if (event.text == Key.Delete) { root.typed("C"); return accept; }
+                if (Logic.is-digit(event.text)) { root.typed(event.text); return accept; }
+                return reject;
+            }
+            flick := Flickable {
+                content-width: self.width;
+                content-height: max(self.height, inner.preferred-height);
+                inner := VerticalLayout {
+                    width: flick.width;
+                    padding: 24px;
+                    spacing: 14px;
+                    alignment: start;
+                    if root.title != "": Text {
+                        text: root.title;
+                        color: Theme.text;
+                        font-size: 22px;
+                        font-weight: 700;
+                        wrap: word-wrap;
+                    }
+                    @children
+                }
+            }
+        }
+        ScrollBar {
+            x: parent.width - self.width - 2px;
+            y: 8px;
+            height: parent.height - 16px;
+            content: flick.content-height;
+            view: flick.height;
+            offset <=> flick.content-y;
+        }
+    }
+    init => { keys.focus(); }
+    // A question or file dialog on top took the keyboard; take it back.
+    in property <bool> is-question;
+    property <int> wish: State.focus-scan;
+    changed wish => { if (root.is-question == (State.question != "")) { keys.focus(); } }
+}
+
+/// Buttons at the bottom of a dialog, all equally wide.
+export component Buttons inherits HorizontalLayout {
+    spacing: 10px;
+    padding-top: 4px;
+}

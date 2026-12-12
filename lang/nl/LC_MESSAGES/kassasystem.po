@@ -1,0 +1,1418 @@
+msgid ""
+msgstr ""
+"Language: nl\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Plural-Forms: nplurals=2; plural=(n != 1);\n"
+
+msgid "Register"
+msgstr "Kassa"
+
+msgid "Manage"
+msgstr "Beheer"
+
+msgid "Customers"
+msgstr "Klanten"
+
+msgid "Reports"
+msgstr "Rapportage"
+
+msgid "Settings"
+msgstr "Instellingen"
+
+msgid "Log out"
+msgstr "Uitloggen"
+
+msgid "Welcome, first-time setup"
+msgstr "Welkom, eerste installatie"
+
+msgid "Choose a PIN for the administrator account. With it you can add employees later."
+msgstr "Kies een pincode voor het beheerdersaccount. Daarmee kun je later medewerkers toevoegen."
+
+msgid "PIN length"
+msgstr "Lengte pincode"
+
+msgid "4 digits"
+msgstr "4 cijfers"
+
+msgid "6 digits"
+msgstr "6 cijfers"
+
+msgid "PIN"
+msgstr "Pincode"
+
+msgid "e.g. 1234"
+msgstr "bijv. 1234"
+
+msgid "Create account"
+msgstr "Account aanmaken"
+
+msgid "Use the data of the old app"
+msgstr "Gegevens van de oude app gebruiken"
+
+msgid "Import data from a file"
+msgstr "Gegevens importeren uit een bestand"
+
+msgid "Who are you?"
+msgstr "Wie ben je?"
+
+msgid "Back"
+msgstr "Terug"
+
+msgid "Log in"
+msgstr "Inloggen"
+
+msgid "Open register"
+msgstr "Kassa openen"
+
+msgid "Count the starting cash in the drawer and enter it below."
+msgstr "Tel het startbedrag in de lade en vul het hieronder in."
+
+msgid "Starting cash (€)"
+msgstr "Startbedrag kassa (€)"
+
+msgid "Skip"
+msgstr "Overslaan"
+
+msgid "Cancel"
+msgstr "Annuleren"
+
+msgid "Version {} is available."
+msgstr "Versie {} is beschikbaar."
+
+msgid "Update now"
+msgstr "Nu bijwerken"
+
+msgid "Later"
+msgstr "Later"
+
+msgid "Pay"
+msgstr "Afrekenen"
+
+msgid "Cash"
+msgstr "Contant"
+
+msgid "Card"
+msgstr "Pin"
+
+msgid "Customer"
+msgstr "Klant"
+
+msgid "Invoice instead of receipt"
+msgstr "Factuur in plaats van bon"
+
+msgid "Confirm"
+msgstr "Bevestigen"
+
+msgid "Add to cart"
+msgstr "Toevoegen aan bon"
+
+msgid "Discount on this receipt"
+msgstr "Korting op deze bon"
+
+msgid "€ Amount"
+msgstr "€ Bedrag"
+
+msgid "% Percentage"
+msgstr "% Percentage"
+
+msgid "Apply"
+msgstr "Toepassen"
+
+msgid "Park receipt"
+msgstr "Bon parkeren"
+
+msgid "Label (optional)"
+msgstr "Omschrijving (optioneel)"
+
+msgid "e.g. Table 3 / customer at the door"
+msgstr "bijv. Tafel 3 / klant bij de deur"
+
+msgid "Park"
+msgstr "Parkeren"
+
+msgid "Delete"
+msgstr "Verwijderen"
+
+msgid "Parked receipts"
+msgstr "Geparkeerde bonnen"
+
+msgid "No parked receipts"
+msgstr "Geen geparkeerde bonnen"
+
+msgid "Resume"
+msgstr "Hervatten"
+
+msgid "Close"
+msgstr "Sluiten"
+
+msgid "Receipt history"
+msgstr "Bonnengeschiedenis"
+
+msgid "Search by receipt number (empty = all receipts)"
+msgstr "Zoek op bonnummer (leeg = alle bonnen)"
+
+msgid "e.g. 42"
+msgstr "bijv. 42"
+
+msgid "No receipts found"
+msgstr "Geen bonnen gevonden"
+
+msgid "View"
+msgstr "Bekijken"
+
+msgid "Refund / credit note"
+msgstr "Retour / creditnota"
+
+msgid "Receipt number"
+msgstr "Bonnummer"
+
+msgid "Find"
+msgstr "Zoeken"
+
+msgid "Quantity"
+msgstr "Aantal"
+
+msgid "Refund by"
+msgstr "Terugbetalen via"
+
+msgid "Refund"
+msgstr "Terugbetalen"
+
+msgid "Print receipt?"
+msgstr "Bon printen?"
+
+msgid "No"
+msgstr "Nee"
+
+msgid "Yes"
+msgstr "Ja"
+
+msgid "Print"
+msgstr "Printen"
+
+msgid "Close register"
+msgstr "Kassa afsluiten"
+
+msgid "Counted cash (€)"
+msgstr "Geteld contant (€)"
+
+msgid "Log out without closing"
+msgstr "Uitloggen zonder afsluiten"
+
+msgid "Save"
+msgstr "Opslaan"
+
+msgid "Edit category"
+msgstr "Categorie bewerken"
+
+msgid "New category"
+msgstr "Nieuwe categorie"
+
+msgid "Name"
+msgstr "Naam"
+
+msgid "Colour"
+msgstr "Kleur"
+
+msgid "Edit product"
+msgstr "Product bewerken"
+
+msgid "New product"
+msgstr "Nieuw product"
+
+msgid "Price (€)"
+msgstr "Prijs (€)"
+
+msgid "VAT %"
+msgstr "BTW %"
+
+msgid "Category"
+msgstr "Categorie"
+
+msgid "Barcode"
+msgstr "Barcode"
+
+msgid "Scan or type barcode"
+msgstr "Scan of typ barcode"
+
+msgid "Generate"
+msgstr "Genereren"
+
+msgid "Stock"
+msgstr "Voorraad"
+
+msgid "Warn when stock is ≤"
+msgstr "Waarschuwen bij voorraad ≤"
+
+msgid "e.g. 5"
+msgstr "bijv. 5"
+
+msgid "Supplier"
+msgstr "Leverancier"
+
+msgid "Keep track of stock"
+msgstr "Voorraad bijhouden"
+
+msgid "Adjust stock"
+msgstr "Voorraad aanpassen"
+
+msgid "Change (positive = add, negative = remove)"
+msgstr "Wijziging (positief = erbij, negatief = eraf)"
+
+msgid "Reason"
+msgstr "Reden"
+
+msgid "Purchase / refill"
+msgstr "Inkoop / aanvulling"
+
+msgid "Correction (count)"
+msgstr "Correctie (telling)"
+
+msgid "Breakage / loss"
+msgstr "Breuk / verlies"
+
+msgid "Other"
+msgstr "Anders"
+
+msgid "Edit supplier"
+msgstr "Leverancier bewerken"
+
+msgid "New supplier"
+msgstr "Nieuwe leverancier"
+
+msgid "Contact person"
+msgstr "Contactpersoon"
+
+msgid "Phone"
+msgstr "Telefoon"
+
+msgid "Email"
+msgstr "E-mail"
+
+msgid "Edit quick button"
+msgstr "Snelknop bewerken"
+
+msgid "New quick button"
+msgstr "Nieuwe snelknop"
+
+msgid "Label (text on the button)"
+msgstr "Label (tekst op de knop)"
+
+msgid "e.g. Deposit"
+msgstr "bijv. Statiegeld"
+
+msgid "Edit customer"
+msgstr "Klant bewerken"
+
+msgid "New customer"
+msgstr "Nieuwe klant"
+
+msgid "Address"
+msgstr "Adres"
+
+msgid "Notes"
+msgstr "Notities"
+
+msgid "Edit employee"
+msgstr "Medewerker bewerken"
+
+msgid "New employee"
+msgstr "Nieuwe medewerker"
+
+msgid "Leave empty to keep"
+msgstr "Leeg laten om te behouden"
+
+msgid "Active"
+msgstr "Actief"
+
+msgid "Make price tags"
+msgstr "Prijskaartjes maken"
+
+msgid "Size"
+msgstr "Formaat"
+
+msgid "Small (standard, 4 per row)"
+msgstr "Klein (standaard, 4 per rij)"
+
+msgid "Small-medium (3 per row)"
+msgstr "Klein-middel (3 per rij)"
+
+msgid "Medium (2 per row)"
+msgstr "Middel (2 per rij)"
+
+msgid "Large (1 per row)"
+msgstr "Groot (1 per rij)"
+
+msgid "One tag per A4 page"
+msgstr "Eén kaartje per A4-pagina"
+
+msgid "Search product or barcode..."
+msgstr "Zoek product of barcode..."
+
+msgid "All"
+msgstr "Alles"
+
+msgid "None"
+msgstr "Geen"
+
+msgid "Fold"
+msgstr "Inklappen"
+
+msgid "Products without a barcode only get their name and price on the tag. Drag a product onto a session to add it, or out of a session to the list below to remove it. With ticks you drag several at once."
+msgstr "Producten zonder barcode krijgen alleen naam en prijs op het kaartje. Sleep een product naar een sessie om het toe te voegen, of uit een sessie naar de lijst onderaan om het eruit te halen. Met vinkjes sleep je er meerdere tegelijk."
+
+msgid "Make PDF"
+msgstr "PDF maken"
+
+msgid "Edit"
+msgstr "Bewerken"
+
+msgid "Categories & Products"
+msgstr "Categorieën & Producten"
+
+msgid "Suppliers"
+msgstr "Leveranciers"
+
+msgid "VAT quick buttons"
+msgstr "BTW-snelknoppen"
+
+msgid "Scan sessions"
+msgstr "Scansessies"
+
+msgid "Categories"
+msgstr "Categorieën"
+
+msgid "All products"
+msgstr "Alle producten"
+
+msgid "+ New"
+msgstr "+ Nieuw"
+
+msgid "Products"
+msgstr "Producten"
+
+msgid "No products found"
+msgstr "Geen producten gevonden"
+
+msgid "Price"
+msgstr "Prijs"
+
+msgid "VAT"
+msgstr "BTW"
+
+msgid "Price tags (PDF)"
+msgstr "Prijskaartjes (PDF)"
+
+msgid "+ New product"
+msgstr "+ Nieuw product"
+
+msgid "No suppliers yet"
+msgstr "Nog geen leveranciers"
+
+msgid "+ New supplier"
+msgstr "+ Nieuwe leverancier"
+
+msgid "VAT quick buttons (register)"
+msgstr "BTW-snelknoppen (kassa)"
+
+msgid "Extra buttons next to the two fixed ones (9% and 21%) for amounts without a scanned product. Turn all quick buttons on or off under Settings > General."
+msgstr "Extra knoppen naast de twee vaste (9% en 21%) voor bedragen zonder gescand product. Zet alle snelknoppen aan of uit bij Instellingen > Algemeen."
+
+msgid "No quick buttons of your own yet"
+msgstr "Nog geen eigen snelknoppen"
+
+msgid "Label"
+msgstr "Label"
+
+msgid "+ New button"
+msgstr "+ Nieuwe knop"
+
+msgid "Search session by name..."
+msgstr "Zoek sessie op naam..."
+
+msgid "No sessions found"
+msgstr "Geen sessies gevonden"
+
+msgid "Price tags"
+msgstr "Prijskaartjes"
+
+msgid "Status"
+msgstr "Status"
+
+msgid "Created"
+msgstr "Aangemaakt"
+
+msgid "Search customer..."
+msgstr "Zoek klant..."
+
+msgid "No customers found"
+msgstr "Geen klanten gevonden"
+
+msgid "+ New customer"
+msgstr "+ Nieuwe klant"
+
+msgid "From:"
+msgstr "Van:"
+
+msgid "To:"
+msgstr "Tot:"
+
+msgid "Employee"
+msgstr "Medewerker"
+
+msgid "Export CSV"
+msgstr "CSV exporteren"
+
+msgid "Reset reports"
+msgstr "Rapportage resetten"
+
+msgid "Revenue"
+msgstr "Omzet"
+
+msgid "Number of sales"
+msgstr "Aantal verkopen"
+
+msgid "Discount"
+msgstr "Korting"
+
+msgid "VAT breakdown"
+msgstr "BTW-uitsplitsing"
+
+msgid "No sales"
+msgstr "Geen verkopen"
+
+msgid "Rate"
+msgstr "Tarief"
+
+msgid "Revenue incl. VAT"
+msgstr "Omzet incl. BTW"
+
+msgid "VAT amount"
+msgstr "BTW-bedrag"
+
+msgid "Per employee"
+msgstr "Per medewerker"
+
+msgid "Number"
+msgstr "Aantal"
+
+msgid "Best sellers"
+msgstr "Best verkocht"
+
+msgid "Product"
+msgstr "Product"
+
+msgid "Sales"
+msgstr "Verkopen"
+
+msgid "Time"
+msgstr "Tijd"
+
+msgid "Payment"
+msgstr "Betaling"
+
+msgid "Total"
+msgstr "Totaal"
+
+msgid "Language"
+msgstr "Taal"
+
+msgid "Applies to the whole app and to printed receipts."
+msgstr "Geldt voor de hele app en voor geprinte bonnen."
+
+msgid "Theme"
+msgstr "Thema"
+
+msgid "Applies to all employees on this device."
+msgstr "Geldt voor alle medewerkers op dit apparaat."
+
+msgid "Standard"
+msgstr "Standaard"
+
+msgid "Dark"
+msgstr "Donker"
+
+msgid "Green"
+msgstr "Groen"
+
+msgid "Purple"
+msgstr "Paars"
+
+msgid "Orange"
+msgstr "Oranje"
+
+msgid "Quick buttons (register)"
+msgstr "Snelknoppen (kassa)"
+
+msgid "Fixed buttons for amounts without a scanned product (such as a deposit or a service), each with its own VAT rate. Make your own under Manage > VAT quick buttons."
+msgstr "Vaste knoppen voor bedragen zonder gescand product (zoals statiegeld of een dienst), elk met een eigen BTW-tarief. Maak je eigen knoppen bij Beheer > BTW-snelknoppen."
+
+msgid "Show VAT quick buttons in the register"
+msgstr "BTW-snelknoppen tonen in de kassa"
+
+msgid "Version and updates"
+msgstr "Versie en updates"
+
+msgid "The app looks for a new version by itself and tells you when there is one. Your data stays as it is."
+msgstr "De app zoekt zelf naar een nieuwe versie en meldt het als die er is. Je gegevens blijven zoals ze zijn."
+
+msgid "Check for updates"
+msgstr "Zoeken naar updates"
+
+msgid "Licence"
+msgstr "Licentie"
+
+msgid "Simple offline key: no strong copy protection, just a basic check."
+msgstr "Simpele offline sleutel: geen sterke kopieerbeveiliging, alleen een basiscontrole."
+
+msgid "Licence key"
+msgstr "Licentiesleutel"
+
+msgid "About"
+msgstr "Over"
+
+msgid "Shop details"
+msgstr "Winkelgegevens"
+
+msgid "These details are printed at the top of the receipt."
+msgstr "Deze gegevens komen bovenaan de bon te staan."
+
+msgid "Shop name"
+msgstr "Winkelnaam"
+
+msgid "Address (street + number)"
+msgstr "Adres (straat + nummer)"
+
+msgid "Postcode + city"
+msgstr "Postcode + plaats"
+
+msgid "Receipt printer & cash drawer"
+msgstr "Bonprinter & geldlade"
+
+msgid "Choose the Windows printer that is your receipt printer. The cash drawer is opened through the same printer."
+msgstr "Kies de Windows-printer die je bonprinter is. De geldlade wordt via dezelfde printer geopend."
+
+msgid "Printer"
+msgstr "Printer"
+
+msgid "Paper width"
+msgstr "Papierbreedte"
+
+msgid "58 mm (32 characters)"
+msgstr "58 mm (32 tekens)"
+
+msgid "80 mm (48 characters)"
+msgstr "80 mm (48 tekens)"
+
+msgid "Print test receipt"
+msgstr "Testbon printen"
+
+msgid "Open drawer"
+msgstr "Lade openen"
+
+msgid "Refresh printer list"
+msgstr "Printerlijst vernieuwen"
+
+msgid "Example of the receipt"
+msgstr "Voorbeeld van de bon"
+
+msgid "Staff"
+msgstr "Personeel"
+
+msgid "Employees can only use the register. Only the administrator sees the other pages."
+msgstr "Medewerkers kunnen alleen de kassa gebruiken. Alleen de beheerder ziet de andere pagina's."
+
+msgid "No employees yet"
+msgstr "Nog geen medewerkers"
+
+msgid "Role"
+msgstr "Rol"
+
+msgid "+ New employee"
+msgstr "+ Nieuwe medewerker"
+
+msgid "Register / shift"
+msgstr "Kassa / dienst"
+
+msgid "Print X report (interim)"
+msgstr "X-rapport printen (tussentijds)"
+
+msgid "Close register (Z report)"
+msgstr "Kassa afsluiten (Z-rapport)"
+
+msgid "Keeping receipts"
+msgstr "Bonnen bewaren"
+
+msgid "Two separate periods: you can for example clean up parked receipts after a week and keep the receipt history forever, or the other way round."
+msgstr "Twee losse termijnen: je kunt bijvoorbeeld geparkeerde bonnen na een week opruimen en de bonnengeschiedenis voor altijd bewaren, of andersom."
+
+msgid "Delete parked receipts (never paid) after"
+msgstr "Geparkeerde bonnen (nooit afgerekend) verwijderen na"
+
+msgid "Never delete automatically"
+msgstr "Nooit automatisch verwijderen"
+
+msgid "1 day"
+msgstr "1 dag"
+
+msgid "3 days"
+msgstr "3 dagen"
+
+msgid "7 days"
+msgstr "7 dagen"
+
+msgid "14 days"
+msgstr "14 dagen"
+
+msgid "30 days"
+msgstr "30 dagen"
+
+msgid "90 days"
+msgstr "90 dagen"
+
+msgid "Delete receipt history (finished sales) after"
+msgstr "Bonnengeschiedenis (afgeronde verkopen) verwijderen na"
+
+msgid "Never delete automatically (recommended for bookkeeping)"
+msgstr "Nooit automatisch verwijderen (aanbevolen voor de boekhouding)"
+
+msgid "180 days"
+msgstr "180 dagen"
+
+msgid "1 year"
+msgstr "1 jaar"
+
+msgid "2 years"
+msgstr "2 jaar"
+
+msgid "5 years"
+msgstr "5 jaar"
+
+msgid "Note: this permanently deletes old sales, also from your revenue and VAT reports. Dutch law requires you to keep your records for 7 years, so choose this period with care."
+msgstr "Let op: dit verwijdert oude verkopen voorgoed, ook uit je omzet- en BTW-rapportage. Je bent wettelijk verplicht je administratie 7 jaar te bewaren, dus kies deze termijn met zorg."
+
+msgid "Backups"
+msgstr "Back-ups"
+
+msgid "A backup is made automatically when the app starts (the last 3 are kept)."
+msgstr "Bij het starten van de app wordt automatisch een back-up gemaakt (de laatste 3 blijven bewaard)."
+
+msgid "Back up now"
+msgstr "Nu back-up maken"
+
+msgid "Open backup folder"
+msgstr "Back-upmap openen"
+
+msgid "No backups yet"
+msgstr "Nog geen back-ups"
+
+msgid "Restore"
+msgstr "Terugzetten"
+
+msgid "File"
+msgstr "Bestand"
+
+msgid "Export and import"
+msgstr "Exporteren en importeren"
+
+msgid "Save all data (products, sales, customers, employees, settings, really everything) to one file, for example to move it to another device. Files from the old Kassasysteem app work too, and the other way round."
+msgstr "Bewaar alle gegevens (producten, verkopen, klanten, medewerkers, instellingen, echt alles) in één bestand, bijvoorbeeld om ze naar een ander apparaat te verhuizen. Bestanden van de oude Kassasysteem-app werken ook, en andersom."
+
+msgid "Export to file"
+msgstr "Exporteren naar bestand"
+
+msgid "Import from file"
+msgstr "Importeren uit bestand"
+
+msgid "Delete account"
+msgstr "Account verwijderen"
+
+msgid "Permanently deletes all data on this register: products, sales, customers, employees, settings and backups. You are first asked to save one last backup; after that the app starts empty, as if it was just installed."
+msgstr "Verwijdert alle gegevens op deze kassa voorgoed: producten, verkopen, klanten, medewerkers, instellingen en back-ups. Je wordt eerst gevraagd een laatste back-up op te slaan; daarna start de app leeg, alsof hij net is geïnstalleerd."
+
+msgid "Delete everything permanently"
+msgstr "Alles definitief verwijderen"
+
+msgid "Customer display"
+msgstr "Klantendisplay"
+
+msgid "The small text display (2 lines) for the customer, connected to a serial COM port. Look in Device Manager under Ports (COM & LPT) to see which port it is."
+msgstr "Het kleine tekstscherm (2 regels) voor de klant, aangesloten op een seriële COM-poort. Kijk in Apparaatbeheer bij Poorten (COM & LPT) welke poort het is."
+
+msgid "COM port"
+msgstr "COM-poort"
+
+msgid "Baud rate"
+msgstr "Baudrate"
+
+msgid "9600 (most common)"
+msgstr "9600 (meest gebruikt)"
+
+msgid "Send test message"
+msgstr "Testbericht sturen"
+
+msgid "Refresh port list"
+msgstr "Poortenlijst vernieuwen"
+
+msgid "Phone app"
+msgstr "Telefoon-app"
+
+msgid "Scan this QR code with your phone (on the same Wi-Fi network) to scan, view and add products. Everything is synchronised live with this computer."
+msgstr "Scan deze QR-code met je telefoon (op hetzelfde wifi-netwerk) om producten te scannen, bekijken en toevoegen. Alles wordt live gesynchroniseerd met deze computer."
+
+msgid "New token (disconnects old phones)"
+msgstr "Nieuwe token (koppelt oude telefoons los)"
+
+msgid "General"
+msgstr "Algemeen"
+
+msgid "Receipt"
+msgstr "Bon"
+
+msgid "Cash & Shifts"
+msgstr "Kas & Diensten"
+
+msgid "Advanced"
+msgstr "Geavanceerd"
+
+msgid "One less"
+msgstr "Eén minder"
+
+msgid "One more"
+msgstr "Eén meer"
+
+msgid "Remove"
+msgstr "Verwijderen"
+
+msgid "The cart is empty"
+msgstr "De bon is leeg"
+
+msgid "Scan or tap a product"
+msgstr "Scan of tik een product aan"
+
+msgid "Search product... (F3)"
+msgstr "Zoek product... (F3)"
+
+msgid "Cart"
+msgstr "Winkelwagen"
+
+msgid "Clear"
+msgstr "Leegmaken"
+
+msgid "Scan barcode or type code + Enter"
+msgstr "Scan barcode of typ code + Enter"
+
+msgid "Parked"
+msgstr "Geparkeerd"
+
+msgid "Previous month"
+msgstr "Vorige maand"
+
+msgid "Next month"
+msgstr "Volgende maand"
+
+msgid "Enter a name"
+msgstr "Vul een naam in"
+
+msgid "Delete this category? Its products stay, but without a category."
+msgstr "Deze categorie verwijderen? De producten blijven bestaan, maar zonder categorie."
+
+msgid "No category"
+msgstr "Geen categorie"
+
+msgid "Enter a valid price"
+msgstr "Vul een geldige prijs in"
+
+msgid "Delete this product?"
+msgstr "Dit product verwijderen?"
+
+msgid "Current stock: {0}"
+msgstr "Huidige voorraad: {0}"
+
+msgid "Enter a change"
+msgstr "Vul een wijziging in"
+
+msgid "Stock updated"
+msgstr "Voorraad bijgewerkt"
+
+msgid "Delete this supplier?"
+msgstr "Deze leverancier verwijderen?"
+
+msgid "Enter a label"
+msgstr "Vul een label in"
+
+msgid "Delete this quick button?"
+msgstr "Deze snelknop verwijderen?"
+
+msgid "Delete session \"{0}\"? This removes the link with {1} product(s) in this session; the products themselves stay."
+msgstr "Sessie \"{0}\" verwijderen? Dit haalt de koppeling met {1} product(en) in deze sessie weg; de producten zelf blijven bestaan."
+
+msgid "This cannot be undone. Are you sure?"
+msgstr "Dit kan niet ongedaan worden gemaakt. Weet je het zeker?"
+
+msgid "No products in this session yet"
+msgstr "Nog geen producten in deze sessie"
+
+msgid "{0} product(s) moved to {1}"
+msgstr "{0} product(en) verplaatst naar {1}"
+
+msgid "{0} product(s) removed from the session"
+msgstr "{0} product(en) uit de sessie gehaald"
+
+msgid "Select at least 1 product"
+msgstr "Selecteer minstens 1 product"
+
+msgid "Save price tags"
+msgstr "Prijskaartjes opslaan"
+
+msgid "price-tags"
+msgstr "prijskaartjes"
+
+msgid "Saved: {0}"
+msgstr "Opgeslagen: {0}"
+
+msgid "Delete this customer?"
+msgstr "Deze klant verwijderen?"
+
+msgid "All employees"
+msgstr "Alle medewerkers"
+
+msgid "refund"
+msgstr "retour"
+
+msgid "invoice"
+msgstr "factuur"
+
+msgid "Export sales"
+msgstr "Verkopen exporteren"
+
+msgid "sales"
+msgstr "verkopen"
+
+msgid "CSV exported"
+msgstr "CSV geëxporteerd"
+
+msgid "All receipts, invoices and report figures are permanently deleted. A backup is made first, which you can restore later. Continue?"
+msgstr "Alle bonnen, facturen en rapportagecijfers worden voorgoed verwijderd. Er wordt eerst een back-up gemaakt, die je later kunt terugzetten. Doorgaan?"
+
+msgid "Continue"
+msgstr "Doorgaan"
+
+msgid "Are you sure? Inside the app this can only be undone by restoring that backup."
+msgstr "Weet je het zeker? Binnen de app kan dit alleen ongedaan worden gemaakt door die back-up terug te zetten."
+
+msgid "Confirm resetting the reports"
+msgstr "Rapportage resetten bevestigen"
+
+msgid "Enter the administrator PIN to delete the whole sales history."
+msgstr "Voer de pincode van de beheerder in om de hele verkoopgeschiedenis te verwijderen."
+
+msgid "Reports reset; a backup was made first"
+msgstr "Rapportage gereset; er is eerst een back-up gemaakt"
+
+msgid "Choose a file..."
+msgstr "Kies een bestand..."
+
+msgid "Choose a printer in Settings first"
+msgstr "Kies eerst een printer bij Instellingen"
+
+msgid "VAT {0}%"
+msgstr "BTW {0}%"
+
+msgid "Enter amount"
+msgstr "Bedrag invoeren"
+
+msgid "{0} each"
+msgstr "{0} per stuk"
+
+msgid "{0} added"
+msgstr "{0} toegevoegd"
+
+msgid "Unknown barcode: {0}"
+msgstr "Onbekende barcode: {0}"
+
+msgid "Enter an amount"
+msgstr "Voer een bedrag in"
+
+msgid "No customer linked"
+msgstr "Geen klant gekoppeld"
+
+msgid "Already received: {0} in cash"
+msgstr "Al ontvangen: {0} contant"
+
+msgid "Exact ({0})"
+msgstr "Gepast ({0})"
+
+msgid "Still to pay:"
+msgstr "Nog te betalen:"
+
+msgid "Change:"
+msgstr "Wisselgeld:"
+
+msgid "{0} received in cash, {1} still to pay"
+msgstr "{0} contant ontvangen, nog {1} te betalen"
+
+msgid "Invoice completed: {0}"
+msgstr "Factuur afgerond: {0}"
+
+msgid "Sale completed: {0}"
+msgstr "Verkoop afgerond: {0}"
+
+msgid "Change: {0}"
+msgstr "Wisselgeld: {0}"
+
+msgid "Receipt sent to the printer"
+msgstr "Bon naar de printer gestuurd"
+
+msgid "Printing failed: {0}"
+msgstr "Printen mislukt: {0}"
+
+msgid "Opening the drawer failed: {0}"
+msgstr "Lade openen mislukt: {0}"
+
+msgid "Receipt #{0}"
+msgstr "Bon #{0}"
+
+msgid "invoice {0}"
+msgstr "factuur {0}"
+
+msgid "Receipt not found"
+msgstr "Bon niet gevonden"
+
+msgid "Receipt parked"
+msgstr "Bon geparkeerd"
+
+msgid "Receipt of {0}"
+msgstr "Bon van {0}"
+
+msgid "There are still products in the cart. Replace them with the parked receipt?"
+msgstr "Er staan nog producten op de bon. Vervangen door de geparkeerde bon?"
+
+msgid "Replace"
+msgstr "Vervangen"
+
+msgid "This item no longer exists"
+msgstr "Dit item bestaat niet meer"
+
+msgid "Receipt resumed"
+msgstr "Bon hervat"
+
+msgid "Delete this parked receipt?"
+msgstr "Deze geparkeerde bon verwijderen?"
+
+msgid "Enter a valid quantity"
+msgstr "Vul een geldig aantal in"
+
+msgid "At most {0} can be returned"
+msgstr "Er kunnen er maximaal {0} worden geretourneerd"
+
+msgid "Select at least 1 item to return"
+msgstr "Selecteer minstens 1 artikel om te retourneren"
+
+msgid "Refund processed: {0}"
+msgstr "Retour verwerkt: {0}"
+
+msgid "No licence entered"
+msgstr "Geen licentie ingevoerd"
+
+msgid "Invalid key"
+msgstr "Ongeldige sleutel"
+
+msgid "Licence activated"
+msgstr "Licentie geactiveerd"
+
+msgid "Key saved (invalid)"
+msgstr "Sleutel opgeslagen (ongeldig)"
+
+msgid "Saved"
+msgstr "Opgeslagen"
+
+msgid "Saved; used on the receipt from now on"
+msgstr "Opgeslagen; wordt vanaf nu op de bon gebruikt"
+
+msgid "None (no receipt printer)"
+msgstr "Geen (geen bonprinter)"
+
+msgid "default"
+msgstr "standaard"
+
+msgid "not found"
+msgstr "niet gevonden"
+
+msgid "Printer settings saved"
+msgstr "Printerinstellingen opgeslagen"
+
+msgid "Printing..."
+msgstr "Bezig met printen..."
+
+msgid "Test receipt sent"
+msgstr "Testbon verstuurd"
+
+msgid "Failed: {0}"
+msgstr "Mislukt: {0}"
+
+msgid "Opening the drawer..."
+msgstr "Lade wordt geopend..."
+
+msgid "Command sent to the drawer"
+msgstr "Opdracht naar de lade gestuurd"
+
+msgid "Administrator"
+msgstr "Beheerder"
+
+msgid "Delete this employee?"
+msgstr "Deze medewerker verwijderen?"
+
+msgid "No active shift"
+msgstr "Geen actieve dienst"
+
+msgid "Shift opened on {0} by {1}, starting cash {2}"
+msgstr "Dienst geopend op {0} door {1}, startbedrag {2}"
+
+msgid "Shift opened on {0}, starting cash {1}"
+msgstr "Dienst geopend op {0}, startbedrag {1}"
+
+msgid "Are you sure you want finished sales to be deleted automatically after {0} days? This is permanent and also changes your revenue and VAT reports over that period."
+msgstr "Weet je zeker dat afgeronde verkopen na {0} dagen automatisch verwijderd moeten worden? Dit is definitief en verandert ook je omzet- en BTW-rapportage over die periode."
+
+msgid "Backup made"
+msgstr "Back-up gemaakt"
+
+msgid "The data has been loaded"
+msgstr "De gegevens zijn geladen"
+
+msgid "Restore this backup?\n\n{0}\n\nEverything that was changed after this backup is lost. You then have to log in again."
+msgstr "Deze back-up terugzetten?\n\n{0}\n\nAlles wat na deze back-up is gewijzigd, gaat verloren. Daarna moet je opnieuw inloggen."
+
+msgid "KassaSystem database"
+msgstr "KassaSystem-database"
+
+msgid "Export all data"
+msgstr "Alle gegevens exporteren"
+
+msgid "All data exported"
+msgstr "Alle gegevens geëxporteerd"
+
+msgid "Import data"
+msgstr "Gegevens importeren"
+
+msgid "All current data in the app is replaced by the imported file. You then have to log in again. Continue?"
+msgstr "Alle huidige gegevens in de app worden vervangen door het geïmporteerde bestand. Daarna moet je opnieuw inloggen. Doorgaan?"
+
+msgid "WARNING: this permanently deletes ALL data on this register (products, sales, customers, employees, settings and backups). Continue?"
+msgstr "LET OP: dit verwijdert ALLE gegevens op deze kassa voorgoed (producten, verkopen, klanten, medewerkers, instellingen en back-ups). Doorgaan?"
+
+msgid "Are you really sure? You can save one last backup now, but after that this installation is completely empty. Continue?"
+msgstr "Weet je het echt zeker? Je kunt nu nog een laatste back-up opslaan, maar daarna is deze installatie helemaal leeg. Doorgaan?"
+
+msgid "Confirm deleting everything"
+msgstr "Alles verwijderen bevestigen"
+
+msgid "Enter the administrator PIN to permanently delete ALL data."
+msgstr "Voer de pincode van de beheerder in om ALLE gegevens voorgoed te verwijderen."
+
+msgid "Save a last backup before everything is deleted"
+msgstr "Sla een laatste back-up op voordat alles wordt verwijderd"
+
+msgid "Cancelled: no backup was saved, so nothing was deleted."
+msgstr "Geannuleerd: er is geen back-up opgeslagen, dus er is niets verwijderd."
+
+msgid "None (switched off)"
+msgstr "Geen (uitgeschakeld)"
+
+msgid "Customer display settings saved"
+msgstr "Instellingen klantendisplay opgeslagen"
+
+msgid "Choose a COM port first"
+msgstr "Kies eerst een COM-poort"
+
+msgid "Sending test message..."
+msgstr "Testbericht wordt verstuurd..."
+
+msgid "Test message sent, look at the display"
+msgstr "Testbericht verstuurd, kijk op het display"
+
+msgid "Phone server is not running"
+msgstr "De telefoonserver draait niet"
+
+msgid "Make a new token? Phones that are already connected have to scan the QR code again."
+msgstr "Nieuwe token maken? Telefoons die al gekoppeld zijn, moeten de QR-code opnieuw scannen."
+
+msgid "New token made; connect your phones again"
+msgstr "Nieuwe token gemaakt; koppel je telefoons opnieuw"
+
+msgid "Checking..."
+msgstr "Bezig met controleren..."
+
+msgid "Version {0} is available."
+msgstr "Versie {0} is beschikbaar."
+
+msgid "You have the latest version."
+msgstr "Je hebt de nieuwste versie."
+
+msgid "Finish or park the current sale first"
+msgstr "Rond de huidige verkoop eerst af of parkeer de bon"
+
+msgid "Downloading version {0}..."
+msgstr "Versie {0} wordt gedownload..."
+
+msgid "No data of the old app was found"
+msgstr "Er zijn geen gegevens van de oude app gevonden"
+
+msgid "PIN for {0}"
+msgstr "Pincode voor {0}"
+
+msgid "Wrong PIN"
+msgstr "Onjuiste pincode"
+
+msgid "Enter a valid amount"
+msgstr "Vul een geldig bedrag in"
+
+msgid "There are still products in the cart. They are removed when you log out. Continue?"
+msgstr "Er staan nog producten op de bon. Die verdwijnen als je uitlogt. Doorgaan?"
+
+msgid "Opened {0} with starting cash {1}"
+msgstr "Geopend {0} met startbedrag {1}"
+
+msgid "Register closed, difference: {0}"
+msgstr "Kassa afgesloten, verschil: {0}"
+
+msgid "X report sent to the printer"
+msgstr "X-rapport naar de printer gestuurd"
+
+msgid "Another product already uses this barcode"
+msgstr "Een ander product gebruikt deze barcode al"
+
+msgid "This is the database the app is using. Choose another file."
+msgstr "Dit is de database die de app nu gebruikt. Kies een ander bestand."
+
+msgid "This file is not a valid KASSA database. Nothing was changed."
+msgstr "Dit bestand is geen geldige KASSA-database. Er is niets gewijzigd."
+
+msgid "The database could not be opened.\n\nFile: {0}\nReason: {1}\n\nBackups are in the folder \"backups\" next to it."
+msgstr "De database kon niet worden geopend.\n\nBestand: {0}\nReden: {1}\n\nBack-ups staan in de map \"backups\" ernaast."
+
+msgid "Printing failed (Windows error {0}). Check that printer '{1}' is available."
+msgstr "Printen mislukt (Windows-fout {0}). Controleer of printer '{1}' beschikbaar is."
+
+msgid "Customer display error: {0}"
+msgstr "Fout klantendisplay: {0}"
+
+msgid "Welcome!"
+msgstr "Welkom!"
+
+msgid "Thank you!"
+msgstr "Bedankt!"
+
+msgid "Test message"
+msgstr "Testbericht"
+
+msgid "Split"
+msgstr "Gemengd"
+
+msgid "Unknown"
+msgstr "Onbekend"
+
+msgid "active"
+msgstr "actief"
+
+msgid "paused"
+msgstr "gepauzeerd"
+
+msgid "stopped"
+msgstr "gestopt"
+
+msgid "No barcode"
+msgstr "Geen barcode"
+
+msgid "My Shop"
+msgstr "Mijn Winkel"
+
+msgid "Thank you for your visit!"
+msgstr "Bedankt voor uw bezoek!"
+
+msgid "CREDIT NOTE"
+msgstr "CREDITNOTA"
+
+msgid "Refund of receipt #{0}"
+msgstr "Retour van bon #{0}"
+
+msgid "INVOICE {0}"
+msgstr "FACTUUR {0}"
+
+msgid "Refunded"
+msgstr "Terugbetaald"
+
+msgid "Paid"
+msgstr "Betaald"
+
+msgid "Change"
+msgstr "Wisselgeld"
+
+msgid "Payment method"
+msgstr "Betaalwijze"
+
+msgid "Invoice {0}"
+msgstr "Factuur {0}"
+
+msgid "TEST PRINT"
+msgstr "TESTPRINT"
+
+msgid "X REPORT (interim)"
+msgstr "X-RAPPORT (tussentijds)"
+
+msgid "Opened"
+msgstr "Geopend"
+
+msgid "Opening amount"
+msgstr "Startbedrag"
+
+msgid "Expected in drawer"
+msgstr "Verwacht in lade"
+
+msgid "Z REPORT (register closed)"
+msgstr "Z-RAPPORT (kassa afgesloten)"
+
+msgid "Closed"
+msgstr "Gesloten"
+
+msgid "Expected"
+msgstr "Verwacht"
+
+msgid "Counted"
+msgstr "Geteld"
+
+msgid "Difference"
+msgstr "Verschil"
+
+msgid "This is already a credit note and cannot be refunded again"
+msgstr "Dit is al een creditnota en kan niet opnieuw worden geretourneerd"
+
+msgid "Everything on this receipt has already been refunded"
+msgstr "Alles op deze bon is al geretourneerd"
+
+msgid "Select at least 1 item to refund"
+msgstr "Selecteer minstens 1 artikel om te retourneren"
+
+msgid "Date"
+msgstr "Datum"
+
+msgid "Subtotal"
+msgstr "Subtotaal"
+
+msgid "Type"
+msgstr "Type"
+
+msgid "Invoice number"
+msgstr "Factuurnummer"
+
+msgid "Invoice"
+msgstr "Factuur"
+
+msgid "Sale"
+msgstr "Verkoop"
+
+msgid "The PIN must be exactly {0} digits"
+msgstr "De pincode moet precies {0} cijfers zijn"
+
+msgid "There can only be one administrator on this device"
+msgstr "Er kan maar één beheerder zijn op dit apparaat"
+
+msgid "Employee not found"
+msgstr "Medewerker niet gevonden"
+
+msgid "Enter a PIN"
+msgstr "Vul een pincode in"
+
+msgid "The administrator cannot be deleted"
+msgstr "De beheerder kan niet worden verwijderd"
+
+msgid "Invalid or missing token"
+msgstr "Ongeldige of ontbrekende token"
+
+msgid "Product not found"
+msgstr "Product niet gevonden"
+
+msgid "Could not check for updates: {0}"
+msgstr "Zoeken naar updates mislukt: {0}"
+
+msgid "The download is damaged. Try again later."
+msgstr "De download is beschadigd. Probeer het later opnieuw."
+
+msgid "Could not save the update: {0}"
+msgstr "De update kon niet worden opgeslagen: {0}"
+
+msgid "Download failed: {0}"
+msgstr "Downloaden mislukt: {0}"
+
+msgid "January"
+msgstr "januari"
+
+msgid "February"
+msgstr "februari"
+
+msgid "March"
+msgstr "maart"
+
+msgid "April"
+msgstr "april"
+
+msgid "May"
+msgstr "mei"
+
+msgid "June"
+msgstr "juni"
+
+msgid "July"
+msgstr "juli"
+
+msgid "August"
+msgstr "augustus"
+
+msgid "September"
+msgstr "september"
+
+msgid "October"
+msgstr "oktober"
+
+msgid "November"
+msgstr "november"
+
+msgid "December"
+msgstr "december"
+
+msgid "Mo"
+msgstr "ma"
+
+msgid "Tu"
+msgstr "di"
+
+msgid "We"
+msgstr "wo"
+
+msgid "Th"
+msgstr "do"
+
+msgid "Fr"
+msgstr "vr"
+
+msgid "Sa"
+msgstr "za"
+
+msgid "Su"
+msgstr "zo"
+
+msgid "Enter a valid stock"
+msgstr "Vul een geldige voorraad in"
+
+msgid "Chocolate bar"
+msgstr "Chocoladereep"
+
+msgid "Soft drink"
+msgstr "Frisdrank"
+
+msgid "File size"
+msgstr "Grootte"
+
+msgid "Return"
+msgstr "Retour"

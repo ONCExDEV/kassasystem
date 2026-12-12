@@ -1,0 +1,283 @@
+// Everything the interface and the Rust controller (src/app/) share.
+
+/// Every button press ends up in `App::act` in Rust, which matches on this.
+export enum Act {
+    // start-up and staff
+    create-admin, import-first, import-electron, choose-user, login-key, login-back, login,
+    open-shift, skip-shift, log-out, log-out-anyway,
+    // navigation
+    show-page, show-tab, close-modal, primary, typed, confirm-yes, confirm-no,
+    // register
+    choose-category, search, scan, press-card, cart-less, cart-more, cart-remove, clear-cart,
+    open-pay, pay-method, pay-exact, pay-amount, open-drawer,
+    open-discount, discount-mode,
+    open-park, open-parked, resume-parked, delete-parked,
+    open-refund, find-refund, refund-check, refund-qty, confirm-refund,
+    open-history, search-history, view-receipt, print-receipt,
+    // manage
+    filter-category, edit-category, delete-category,
+    search-products, edit-product, delete-product, generate-barcode, open-stock,
+    open-labels, search-labels, labels-all, labels-none, label-click, label-fold, label-qty, label-drop,
+    edit-supplier, delete-supplier,
+    edit-quick, delete-quick,
+    search-sessions, session-labels, delete-session,
+    // customers and reports
+    search-customers, edit-customer, delete-customer,
+    load-report, export-csv, reset-reports,
+    // settings
+    set-theme, set-language, save-license, save-quick-setting, save-shop, shop-edited,
+    refresh-printers, save-printer, test-print, test-drawer,
+    edit-user, delete-user, print-x, close-shift, save-retention,
+    backup-now, open-backups, restore-backup, export-data, import-data,
+    refresh-ports, save-display, test-display, new-token, wipe,
+    check-update, install-update, hide-update,
+}
+
+export enum Stage { setup, login, pin, shift, main }
+
+export enum Modal {
+    none, pay, amount, discount, park, parked, refund, history, receipt, print-ask,
+    category, product, stock, labels, supplier, quick, customer, pin, shift-close, user,
+}
+
+export struct Line {
+    id: int,
+    cells: [string],
+    /// Column shown in red, or -1.
+    alert: int,
+}
+
+export struct Card {
+    name: string,
+    price: string,
+    sold-out: bool,
+    quick: bool,
+    strip: color,
+}
+
+export struct Chip {
+    id: int,
+    name: string,
+    color: color,
+}
+
+export struct CartLine {
+    name: string,
+    each: string,
+    quantity: string,
+    total: string,
+}
+
+export struct Entry {
+    id: int,
+    title: string,
+    sub: string,
+}
+
+export struct LabelLine {
+    /// 0 session, 1 product, 2 heading, 3 remark
+    kind: int,
+    /// Scan session the line belongs to, 0 = none.
+    group: int,
+    title: string,
+    sub: string,
+    checked: bool,
+    folded: bool,
+    enabled: bool,
+    quantity: string,
+}
+
+export struct ReturnLine {
+    title: string,
+    checked: bool,
+    quantity: string,
+}
+
+export struct PaperItem {
+    quantity: string,
+    name: string,
+    amount: string,
+}
+
+export struct PaperRow {
+    label: string,
+    value: string,
+    /// 0 normal, 1 total, 2 small
+    kind: int,
+}
+
+export struct Paper {
+    shop: string,
+    shop-lines: [string],
+    title: string,
+    title-sub: string,
+    customer: [string],
+    items: [PaperItem],
+    rows: [PaperRow],
+    footer: [string],
+    thanks: string,
+}
+
+export global Logic {
+    callback act(Act, int);
+    callback say(Act, int, string);
+
+    pure callback digits(string, int) -> string;
+    pure callback is-digit(string) -> bool;
+    pure callback show-date(string) -> string;
+    pure callback date-part(string, int) -> int;
+    pure callback iso-date(int, int, int) -> string;
+    /// 42 cells, starting on Monday; 0 = empty.
+    pure callback month-days(int, int) -> [int];
+    pure callback month-name(int) -> string;
+    pure callback weekday(int) -> string;
+}
+
+export global State {
+    in-out property <Stage> stage: setup;
+    in-out property <Modal> modal: none;
+    in-out property <bool> intro;
+    /// 0 register, 1 manage, 2 customers, 3 reports, 4 settings
+    in-out property <int> page;
+    in-out property <int> manage-tab;
+    in-out property <int> settings-tab;
+    in-out property <bool> admin: true;
+    in-out property <string> user;
+    in-out property <string> clock;
+    in-out property <string> date;
+    in-out property <string> toast;
+    in-out property <string> busy;
+    /// Text of the question on top of everything; empty = no question.
+    in-out property <string> question;
+    in-out property <string> question-yes;
+    in-out property <bool> question-danger;
+    in-out property <string> update-version;
+    /// Counts up whenever the scan field should get the keyboard.
+    in-out property <int> focus-scan;
+    in-out property <int> focus-search;
+
+    // start-up
+    in-out property <bool> electron-found;
+    in-out property <string> status;
+    in-out property <bool> status-bad;
+    in-out property <[Entry]> people;
+    in-out property <string> pin-title;
+    in-out property <string> pin-text;
+    in-out property <int> pin-filled;
+    in-out property <int> pin-count: 4;
+
+    // register
+    in-out property <[Chip]> chips;
+    in-out property <int> chip: -1;
+    in-out property <[Card]> cards;
+    in-out property <bool> cards-empty;
+    in-out property <[CartLine]> cart;
+    in-out property <string> total;
+    in-out property <string> vat;
+    in-out property <string> discount;
+
+    // dialogs of the register
+    in-out property <string> amount;
+    in-out property <string> amount-title;
+    in-out property <int> discount-mode;
+    in-out property <string> pay-total;
+    in-out property <string> pay-info;
+    in-out property <int> pay-method;
+    in-out property <string> pay-exact;
+    in-out property <string> pay-label;
+    in-out property <string> pay-rest;
+    in-out property <bool> pay-ready;
+    in-out property <[string]> pay-customers;
+    in-out property <int> pay-customer;
+    in-out property <bool> pay-invoice;
+    in-out property <[Entry]> entries;
+    in-out property <[ReturnLine]> returns;
+    in-out property <string> change;
+    in-out property <Paper> paper;
+
+    // manage
+    in-out property <int> category: -1;
+    in-out property <[Line]> products;
+    in-out property <[Line]> suppliers;
+    in-out property <[Line]> quick-buttons;
+    in-out property <[Line]> sessions;
+    in-out property <[LabelLine]> labels;
+    in-out property <int> labels-scroll-to: -1;
+
+    // customers and reports
+    in-out property <[Line]> customers;
+    in-out property <string> report-from;
+    in-out property <string> report-to;
+    in-out property <[string]> report-users;
+    in-out property <int> report-user;
+    in-out property <string> revenue;
+    in-out property <string> sale-count;
+    in-out property <string> discounts;
+    in-out property <[Line]> report-vat;
+    in-out property <[Line]> report-staff;
+    in-out property <[Line]> report-products;
+    in-out property <[Line]> report-sales;
+
+    // settings
+    in-out property <int> language;
+    in-out property <string> version;
+    in-out property <string> update-status;
+    in-out property <string> license;
+    in-out property <string> license-status;
+    in-out property <bool> license-ok;
+    in-out property <bool> quick-enabled;
+    in-out property <string> shop-name;
+    in-out property <string> shop-address;
+    in-out property <string> shop-city;
+    in-out property <Paper> example;
+    in-out property <[string]> printers;
+    in-out property <int> printer;
+    in-out property <int> paper-width;
+    in-out property <string> printer-status;
+    in-out property <bool> printer-bad;
+    in-out property <[Line]> staff;
+    in-out property <string> shift-status;
+    in-out property <int> keep-parked;
+    in-out property <int> keep-sales;
+    in-out property <[Line]> backups;
+    in-out property <[string]> ports;
+    in-out property <int> port;
+    in-out property <int> baud: 2;
+    in-out property <string> display-status;
+    in-out property <bool> display-bad;
+    in-out property <image> qr;
+    in-out property <string> phone-address;
+}
+
+/// Fields of the dialog that is open now.
+export global Form {
+    in-out property <bool> existing;
+    in-out property <string> name;
+    in-out property <string> price;
+    in-out property <int> tax;
+    in-out property <[string]> categories;
+    in-out property <int> category;
+    in-out property <string> barcode;
+    in-out property <bool> track;
+    in-out property <string> stock;
+    in-out property <[string]> suppliers;
+    in-out property <int> supplier;
+    in-out property <string> low;
+    in-out property <string> contact;
+    in-out property <string> phone;
+    in-out property <string> email;
+    in-out property <string> address;
+    in-out property <string> notes;
+    in-out property <[color]> colors;
+    in-out property <int> color;
+    in-out property <string> pin;
+    /// 0 = four digits, 1 = six digits
+    in-out property <int> pin-length;
+    in-out property <bool> active;
+    in-out property <bool> admin;
+    in-out property <string> amount;
+    in-out property <int> reason;
+    in-out property <int> format;
+    in-out property <string> search;
+    in-out property <string> info;
+}

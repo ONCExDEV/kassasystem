@@ -1,0 +1,125 @@
+// Colours of the five themes, taken over from the original app.
+
+struct Colors {
+    bg: color,
+    panel: color,
+    border: color,
+    divider: color,
+    text: color,
+    muted: color,
+    accent: color,
+    accent-hover: color,
+    accent-soft: color,
+    on-accent: color,
+    danger: color,
+    danger-soft: color,
+    success: color,
+    success-soft: color,
+    surface: color,
+    surface-hover: color,
+    raised: color,
+    scrollbar: color,
+    sidebar: color,
+    sidebar-text: color,
+}
+
+export global Theme {
+    /// 0 standard, 1 dark, 2 green, 3 purple, 4 orange
+    in-out property <int> index: 0;
+
+    property <Colors> light: {
+        bg: #f5f6f9,
+        panel: #ffffff,
+        border: #dde1e8,
+        divider: #edeff3,
+        text: #1a1f2b,
+        muted: #667085,
+        accent: #3763f4,
+        accent-hover: #4d75f7,
+        accent-soft: #eaf0ff,
+        on-accent: #ffffff,
+        danger: #e5484d,
+        danger-soft: #fdecec,
+        success: #12946f,
+        success-soft: #e2f6ee,
+        surface: #eef0f4,
+        surface-hover: #e2e5ec,
+        raised: #f8f9fb,
+        scrollbar: #c3c8d2,
+        sidebar: #181c28,
+        sidebar-text: #98a1b6,
+    };
+    property <Colors> dark: {
+        bg: #10121a,
+        panel: #1a1d28,
+        border: #343a4c,
+        divider: #232733,
+        text: #ecedf3,
+        muted: #94a0b8,
+        accent: #6d93f8,
+        accent-hover: #82a3fa,
+        accent-soft: #202c48,
+        on-accent: #0d1220,
+        danger: #f37b80,
+        danger-soft: #3a2024,
+        success: #35c090,
+        success-soft: #163a2c,
+        surface: #232733,
+        surface-hover: #2b3040,
+        raised: #1d212b,
+        scrollbar: #4a5164,
+        sidebar: #0b0d13,
+        sidebar-text: #838da3,
+    };
+
+    out property <color> accent: index == 1 ? dark.accent : index == 2 ? #0e9f6e : index == 3 ? #8457f2 : index == 4 ? #ef6820 : light.accent;
+    out property <color> accent-hover: index == 1 ? dark.accent-hover : index == 2 ? #12b27c : index == 3 ? #9670f5 : index == 4 ? #f47c3b : light.accent-hover;
+    out property <color> accent-soft: index == 1 ? dark.accent-soft : index == 2 ? #e1f7ee : index == 3 ? #f0eaff : index == 4 ? #fdece0 : light.accent-soft;
+    out property <color> sidebar: index == 1 ? dark.sidebar : index == 2 ? #0d2019 : index == 3 ? #1b1330 : index == 4 ? #2a160a : light.sidebar;
+    out property <color> bg: index == 1 ? dark.bg : light.bg;
+    out property <color> panel: index == 1 ? dark.panel : light.panel;
+    out property <color> border: index == 1 ? dark.border : light.border;
+    out property <color> divider: index == 1 ? dark.divider : light.divider;
+    out property <color> text: index == 1 ? dark.text : light.text;
+    out property <color> muted: index == 1 ? dark.muted : light.muted;
+    out property <color> on-accent: index == 1 ? dark.on-accent : light.on-accent;
+    out property <color> danger: index == 1 ? dark.danger : light.danger;
+    out property <color> danger-soft: index == 1 ? dark.danger-soft : light.danger-soft;
+    out property <color> success: index == 1 ? dark.success : light.success;
+    out property <color> success-soft: index == 1 ? dark.success-soft : light.success-soft;
+    out property <color> surface: index == 1 ? dark.surface : light.surface;
+    out property <color> surface-hover: index == 1 ? dark.surface-hover : light.surface-hover;
+    out property <color> raised: index == 1 ? dark.raised : light.raised;
+    out property <color> scrollbar: index == 1 ? dark.scrollbar : light.scrollbar;
+    out property <color> sidebar-text: index == 1 ? dark.sidebar-text : light.sidebar-text;
+
+    out property <length> radius: 10px;
+}
+
+/// Size of the window, so that pop-ups and dialogs can stay inside it.
+export global Screen {
+    in-out property <length> width;
+    in-out property <length> height;
+}
+
+export global Icons {
+    out property <string> cart: "M3 3h2l2.4 12.4a2 2 0 0 0 2 1.6h8.2a2 2 0 0 0 2-1.6L21 8H6 M9 21a1 1 0 1 0 2 0a1 1 0 1 0-2 0 M16 21a1 1 0 1 0 2 0a1 1 0 1 0-2 0";
+    out property <string> manage: "M3 3h7v7H3z M14 3h7v7h-7z M3 14h7v7H3z M14 14h7v7h-7z";
+    out property <string> people: "M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2 M5 7a4 4 0 1 0 8 0a4 4 0 1 0-8 0 M22 21v-2a4 4 0 0 0-3-3.87M16 3.13a4 4 0 0 1 0 7.75";
+    out property <string> chart: "M3 3v18h18M7 15l4-4 3 3 5-6";
+    out property <string> gear: "M9 12a3 3 0 1 0 6 0a3 3 0 1 0-6 0 M19.4 15a1.7 1.7 0 0 0 .34 1.87l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.7 1.7 0 0 0-1.87-.34 1.7 1.7 0 0 0-1.04 1.56V21a2 2 0 0 1-4 0v-.09A1.7 1.7 0 0 0 9 19.4a1.7 1.7 0 0 0-1.87.34l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06A1.7 1.7 0 0 0 4.6 15a1.7 1.7 0 0 0-1.56-1.04H3a2 2 0 0 1 0-4h.09A1.7 1.7 0 0 0 4.6 9a1.7 1.7 0 0 0-.34-1.87l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06A1.7 1.7 0 0 0 9 4.6a1.7 1.7 0 0 0 1.04-1.56V3a2 2 0 0 1 4 0v.09A1.7 1.7 0 0 0 15 4.6a1.7 1.7 0 0 0 1.87-.34l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06A1.7 1.7 0 0 0 19.4 9a1.7 1.7 0 0 0 1.56 1.04H21a2 2 0 0 1 0 4h-.09a1.7 1.7 0 0 0-1.51 1.04Z";
+    out property <string> logout: "M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4 M16 17l5-5-5-5 M21 12H9";
+    out property <string> pencil: "M12 20h9 M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z";
+    out property <string> close: "M6 6l12 12M18 6L6 18";
+    out property <string> check: "M5 12.5l5 5L20 7";
+    out property <string> down: "M6 9l6 6 6-6";
+    out property <string> left: "M15 6l-6 6 6 6";
+    out property <string> right: "M9 6l6 6-6 6";
+    out property <string> minus: "M5 12h14";
+    out property <string> plus: "M5 12h14M12 5v14";
+    out property <string> backspace: "M9 5h12v14H9l-7-7 7-7Z M18 9l-6 6M12 9l6 6";
+    out property <string> refresh: "M21 12a9 9 0 1 1-2.64-6.36L21 8 M21 3v5h-5";
+    out property <string> calendar: "M4 5h16v16H4z M4 10h16 M8 3v4 M16 3v4";
+    out property <string> drag: "M9 6h.01M15 6h.01M9 12h.01M15 12h.01M9 18h.01M15 18h.01";
+    out property <string> warning: "M12 3L2 20h20L12 3Z M12 10v4 M12 17h.01";
+}

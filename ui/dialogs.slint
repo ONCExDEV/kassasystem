@@ -1,0 +1,732 @@
+import { ListView } from "std-widgets.slint";
+import { Theme, Screen, Icons } from "theme.slint";
+import { Act, Logic, State, Form, Entry, Paper } from "logic.slint";
+import {
+    AmountBox, Button, Buttons, Check, Dialog, Field, Hint, Icon, IconButton, Kind, NumPad, PinDots,
+    ScrollBar, Select, Switch, TextField,
+} from "widgets.slint";
+
+component Standard inherits Dialog {
+    enter => { Logic.act(Act.primary, 0); }
+    escape => { Logic.act(Act.close-modal, 0); }
+    typed(k) => { Logic.say(Act.typed, 0, k); }
+}
+
+component Cancel inherits Button {
+    text: @tr("Cancel");
+    fill: true;
+    height: 46px;
+    clicked => { Logic.act(Act.close-modal, 0); }
+}
+
+component Main inherits Button {
+    in property <Act> act: Act.primary;
+    kind: Kind.primary;
+    fill: true;
+    height: 46px;
+    clicked => { Logic.act(self.act, 0); }
+}
+
+/// Text field of a form: Enter saves.
+component Input inherits TextField {
+    accepted => { Logic.act(Act.primary, 0); }
+}
+
+/// What somebody paying in cash hands over.
+component CashKeys inherits VerticalLayout {
+    spacing: 8px;
+    alignment: start;
+    AmountBox { text: State.amount; }
+    if State.pay-exact != "": Rectangle {
+        height: 40px;
+        border-radius: Theme.radius;
+        border-width: 1px;
+        border-color: Theme.accent;
+        background: exact.has-hover ? Theme.accent : Theme.accent-soft;
+        accessible-role: button;
+        accessible-label: State.pay-exact;
+        Text {
+            width: parent.width;
+            height: parent.height;
+            text: State.pay-exact;
+            color: exact.has-hover ? Theme.on-accent : Theme.accent;
+            font-size: 14px;
+            font-weight: 600;
+            horizontal-alignment: center;
+            vertical-alignment: center;
+        }
+        exact := TouchArea { mouse-cursor: pointer; clicked => { Logic.act(Act.pay-exact, 0); } }
+    }
+    HorizontalLayout {
+        spacing: 8px;
+        for euro in [5, 10, 20, 50]: Button {
+            kind: Kind.plain;
+            fill: true;
+            pad: 4px;
+            text: "€" + euro;
+            clicked => { Logic.act(Act.pay-amount, euro); }
+        }
+    }
+    NumPad { key(k) => { Logic.say(Act.typed, 0, k); } }
+}
+
+export component PayDialog inherits Standard {
+    // On a low screen the number pad goes next to the rest, so nothing has to scroll.
+    property <bool> low: Screen.height < 850px;
+    property <bool> cash: State.pay-method == 0;
+    title: low ? "" : @tr("Pay");
+    dialog-width: low && cash ? 760px : 420px;
+    HorizontalLayout {
+        spacing: 24px;
+        if root.low && root.cash: CashKeys { horizontal-stretch: 1; preferred-width: 100px; }
+        VerticalLayout {
+            spacing: 14px;
+            alignment: start;
+            horizontal-stretch: 1;
+            preferred-width: 100px;
+            Text {
+                text: State.pay-total;
+                color: Theme.text;
+                font-size: 38px;
+                font-weight: 800;
+                horizontal-alignment: center;
+            }
+            if State.pay-info != "": Hint { text: State.pay-info; horizontal-alignment: center; }
+            HorizontalLayout {
+                spacing: 10px;
+                Button { text: @tr("Cash"); fill: true; selected: root.cash; clicked => { Logic.act(Act.pay-method, 0); } }
+                Button { text: @tr("Card"); fill: true; selected: !root.cash; clicked => { Logic.act(Act.pay-method, 1); } }
+            }
+            if !root.low && root.cash: CashKeys { }
+            if root.cash: HorizontalLayout {
+                alignment: center;
+                spacing: 8px;
+                Text { text: State.pay-label; color: Theme.muted; font-size: 15px; vertical-alignment: center; }
+                Text { text: State.pay-rest; color: Theme.success; font-size: 20px; font-weight: 700; vertical-alignment: center; }
+            }
+            Select { label: @tr("Customer"); options: State.pay-customers; index <=> State.pay-customer; }
+            Check { text: @tr("Invoice instead of receipt"); checked <=> State.pay-invoice; }
+            Buttons {
+                Cancel { }
+                Main { text: @tr("Confirm"); kind: Kind.success; enabled: State.pay-ready; }
+            }
+        }
+    }
+}
+
+export component AmountDialog inherits Standard {
+    title: State.amount-title;
+    AmountBox { text: State.amount; }
+    NumPad { key(k) => { Logic.say(Act.typed, 0, k); } }
+    Buttons { Cancel { } Main { text: @tr("Add to cart"); } }
+}
+
+export component DiscountDialog inherits Standard {
+    title: @tr("Discount on this receipt");
+    Switch {
+        titles: [@tr("€ Amount"), @tr("% Percentage")];
+        index <=> State.discount-mode;
+        chosen(i) => { Logic.act(Act.discount-mode, i); }
+    }
+    AmountBox { text: State.amount; }
+    NumPad { key(k) => { Logic.say(Act.typed, 0, k); } }
+    Buttons { Cancel { } Main { text: @tr("Apply"); } }
+}
+
+export component ParkDialog inherits Standard {
+    title: @tr("Park receipt");
+    Field {
+        label: @tr("Label (optional)");
+        Input { label: parent.label; autofocus: true; text <=> Form.name; placeholder: @tr("e.g. Table 3 / customer at the door"); }
+    }
+    Buttons { Cancel { } Main { text: @tr("Park"); } }
+}
+
+component EntryList inherits Rectangle {
+    in property <[Entry]> entries;
+    in property <string> empty;
+    in property <string> button;
+    in property <bool> deletable;
+    callback open(int);
+    callback delete(int);
+    property <int> fit: Screen.height < 720px ? 5 : 7;
+    height: max(1, min(entries.length, fit)) * 56px;
+    if root.entries.length == 0: Hint { width: parent.width; height: parent.height; text: root.empty; horizontal-alignment: center; vertical-alignment: center; }
+    list := ListView {
+        width: parent.width;
+        height: parent.height;
+        vertical-scrollbar-policy: always-off;
+        horizontal-scrollbar-policy: always-off;
+        for e in root.entries: Rectangle {
+            height: 56px;
+            HorizontalLayout {
+                x: 0px;
+                width: list.width - (root.entries.length > root.fit ? 18px : 0px);
+                spacing: 8px;
+                VerticalLayout {
+                    alignment: center;
+                    horizontal-stretch: 1;
+                    spacing: 2px;
+                    Text { text: e.title; color: Theme.text; font-size: 14px; font-weight: 600; overflow: elide; min-width: 0px; }
+                    Text { text: e.sub; color: Theme.muted; font-size: 12px; overflow: elide; min-width: 0px; }
+                }
+                VerticalLayout { alignment: center; Button { text: root.button; kind: Kind.primary; clicked => { root.open(e.id); } } }
+                if root.deletable: VerticalLayout {
+                    alignment: center;
+                    IconButton { size: 40px; filled: true; danger: true; icon: Icons.close; label: @tr("Delete") + " " + e.title; clicked => { root.delete(e.id); } }
+                }
+            }
+            Rectangle { y: parent.height - 1px; height: 1px; background: Theme.divider; }
+        }
+    }
+    ScrollBar {
+        x: parent.width - self.width;
+        height: parent.height;
+        content: list.content-height;
+        view: list.visible-height;
+        offset <=> list.content-y;
+    }
+}
+
+export component ParkedDialog inherits Standard {
+    title: @tr("Parked receipts");
+    dialog-width: 460px;
+    EntryList {
+        entries: State.entries;
+        empty: @tr("No parked receipts");
+        button: @tr("Resume");
+        deletable: true;
+        open(id) => { Logic.act(Act.resume-parked, id); }
+        delete(id) => { Logic.act(Act.delete-parked, id); }
+    }
+    Buttons { Cancel { text: @tr("Close"); } }
+}
+
+export component HistoryDialog inherits Standard {
+    title: @tr("Receipt history");
+    dialog-width: 480px;
+    Field {
+        label: @tr("Search by receipt number (empty = all receipts)");
+        TextField {
+            label: parent.label;
+            autofocus: true;
+            digits-only: true;
+            max-length: 9;
+            text <=> Form.search;
+            placeholder: @tr("e.g. 42");
+            edited(t) => { Logic.say(Act.search-history, 0, t); }
+        }
+    }
+    EntryList {
+        entries: State.entries;
+        empty: @tr("No receipts found");
+        button: @tr("View");
+        open(id) => { Logic.act(Act.view-receipt, id); }
+    }
+    Buttons { Cancel { text: @tr("Close"); } }
+}
+
+export component RefundDialog inherits Standard {
+    title: @tr("Refund / credit note");
+    dialog-width: 480px;
+    Field {
+        label: @tr("Receipt number");
+        HorizontalLayout {
+            spacing: 8px;
+            TextField {
+                label: @tr("Receipt number");
+                autofocus: true;
+                digits-only: true;
+                max-length: 9;
+                text <=> Form.search;
+                placeholder: @tr("e.g. 42");
+                accepted => { Logic.act(Act.find-refund, 0); }
+            }
+            Button { text: @tr("Find"); height: 42px; clicked => { Logic.act(Act.find-refund, 0); } }
+        }
+    }
+    if Form.info != "": Hint { text: Form.info; color: Theme.danger; }
+    if State.returns.length > 0: VerticalLayout {
+        spacing: 14px;
+        VerticalLayout {
+            for line[i] in State.returns: Rectangle {
+                height: max(52px, what.preferred-height + 12px);
+                background: line.checked ? Theme.accent-soft : transparent;
+                border-radius: 8px;
+                what := Check {
+                    x: 8px;
+                    y: (parent.height - self.height) / 2;
+                    width: parent.width - 110px;
+                    text: line.title;
+                    checked: line.checked;
+                    toggled(on) => { Logic.act(Act.refund-check, i); }
+                }
+                TextField {
+                    x: parent.width - 90px;
+                    y: 5px;
+                    width: 82px;
+                    label: @tr("Quantity") + " " + line.title;
+                    centered: true;
+                    enabled: line.checked;
+                    value: line.quantity;
+                    edited(t) => { Logic.say(Act.refund-qty, i, t); }
+                }
+                Rectangle { y: parent.height - 1px; height: 1px; background: Theme.divider; }
+            }
+        }
+        Field {
+            label: @tr("Refund by");
+            Select { label: parent.label; options: [@tr("Cash"), @tr("Card")]; index <=> State.pay-method; }
+        }
+    }
+    Buttons {
+        Cancel { }
+        if State.returns.length > 0: Main { text: @tr("Refund"); act: Act.confirm-refund; }
+    }
+}
+
+export component PrintAskDialog inherits Standard {
+    dialog-width: 400px;
+    VerticalLayout {
+        padding-top: 8px;
+        spacing: 18px;
+        HorizontalLayout {
+            alignment: center;
+            Rectangle {
+                width: 60px;
+                height: 60px;
+                border-radius: 30px;
+                background: Theme.success;
+                Icon { x: 14px; y: 14px; size: 32px; thickness: 4px; path: Icons.check; tint: white; }
+            }
+        }
+        if State.change != "": Rectangle {
+            height: 60px;
+            border-radius: 12px;
+            background: Theme.success-soft;
+            Text {
+                width: parent.width;
+                height: parent.height;
+                text: State.change;
+                color: Theme.success;
+                font-size: 25px;
+                font-weight: 800;
+                horizontal-alignment: center;
+                vertical-alignment: center;
+            }
+        }
+        Text { text: @tr("Print receipt?"); color: Theme.text; font-size: 24px; font-weight: 700; horizontal-alignment: center; }
+        Buttons {
+            Cancel { text: @tr("No"); }
+            Main { text: @tr("Yes"); }
+        }
+    }
+}
+
+component Divider inherits Rectangle {
+    height: 1px;
+    background: #dfe2e7;
+}
+
+export component ReceiptPaper inherits Rectangle {
+    in property <Paper> paper;
+    width: 300px;
+    height: inner.preferred-height;
+    background: white;
+    border-radius: 6px;
+    border-width: 1px;
+    border-color: #00000020;
+    inner := VerticalLayout {
+        padding: 24px;
+        padding-left: 22px;
+        padding-right: 22px;
+        spacing: 4px;
+        Text { text: root.paper.shop; color: #24282f; font-size: 16.5px; font-weight: 700; horizontal-alignment: center; wrap: word-wrap; }
+        for l in root.paper.shop-lines: Text { text: l; color: #6b7280; font-size: 12px; horizontal-alignment: center; wrap: word-wrap; }
+        if root.paper.title != "": Text { text: root.paper.title; color: #24282f; font-size: 13px; font-weight: 700; horizontal-alignment: center; wrap: word-wrap; }
+        if root.paper.title-sub != "": Text { text: root.paper.title-sub; color: #6b7280; font-size: 12px; horizontal-alignment: center; }
+        VerticalLayout { padding-top: 8px; padding-bottom: 8px; Divider { } }
+        for l in root.paper.customer: Text { text: l; color: #24282f; font-size: 13px; wrap: word-wrap; }
+        for item in root.paper.items: HorizontalLayout {
+            spacing: 8px;
+            padding-bottom: 3px;
+            VerticalLayout {
+                alignment: start;
+                Rectangle {
+                    width: max(26px, badge.preferred-width + 12px);
+                    height: 19px;
+                    border-radius: 5px;
+                    background: Theme.index == 1 ? #3763f4 : Theme.accent;
+                    badge := Text { width: parent.width; height: parent.height; text: item.quantity; color: white; font-size: 11.5px; font-weight: 700; horizontal-alignment: center; vertical-alignment: center; }
+                }
+            }
+            Text { text: item.name; color: #24282f; font-size: 13px; wrap: word-wrap; horizontal-stretch: 1; min-width: 60px; }
+            Text { text: item.amount; color: #24282f; font-size: 13px; font-weight: 600; horizontal-stretch: 0; }
+        }
+        VerticalLayout { padding-top: 6px; padding-bottom: 6px; Divider { } }
+        for r in root.paper.rows: HorizontalLayout {
+            padding-top: r.kind == 1 ? 4px : 0px;
+            Text { text: r.label; color: r.kind == 1 ? #111827 : r.kind == 2 ? #8b93a1 : #4b5563; font-size: r.kind == 1 ? 16px : r.kind == 2 ? 11px : 12.5px; font-weight: r.kind == 1 ? 700 : 400; horizontal-stretch: 1; }
+            Text { text: r.value; color: r.kind == 1 ? #111827 : r.kind == 2 ? #8b93a1 : #4b5563; font-size: r.kind == 1 ? 16px : r.kind == 2 ? 11px : 12.5px; font-weight: r.kind == 1 ? 700 : 400; horizontal-alignment: right; horizontal-stretch: 0; }
+        }
+        VerticalLayout { padding-top: 8px; padding-bottom: 8px; Divider { } }
+        for l in root.paper.footer: Text { text: l; color: #6b7280; font-size: 11.5px; horizontal-alignment: center; }
+        Text { text: root.paper.thanks; color: #24282f; font-size: 13px; font-weight: 600; horizontal-alignment: center; wrap: word-wrap; }
+    }
+}
+
+export component ReceiptDialog inherits Standard {
+    dialog-width: 348px;
+    ReceiptPaper { paper: State.paper; }
+    Buttons { Cancel { text: @tr("Close"); } Main { text: @tr("Print"); } }
+}
+
+export component PinDialog inherits Standard {
+    title: State.pin-title;
+    dialog-width: 360px;
+    Hint { text: State.pin-text; }
+    PinDots { filled: State.pin-filled; count: State.pin-count; }
+    NumPad { key(k) => { Logic.say(Act.typed, 0, k); } }
+    if State.status != "": Hint { text: State.status; color: Theme.danger; horizontal-alignment: center; }
+    Buttons { Cancel { } Main { text: @tr("Confirm"); } }
+}
+
+export component ShiftCloseDialog inherits Standard {
+    title: @tr("Close register");
+    dialog-width: 440px;
+    Hint { text: Form.info; }
+    Field {
+        label: @tr("Counted cash (€)");
+        Input { label: parent.label; autofocus: true; text <=> Form.amount; }
+    }
+    if Form.existing: Button { text: @tr("Log out without closing"); height: 46px; clicked => { Logic.act(Act.log-out-anyway, 0); } }
+    Buttons { Cancel { } Main { text: @tr("Close register"); } }
+}
+
+// ---------------------------------------------------------------- manage
+
+component SaveButtons inherits Buttons {
+    in property <Act> delete;
+    in property <bool> deletable: Form.existing;
+    Cancel { }
+    if root.deletable: Button { text: @tr("Delete"); kind: Kind.danger; fill: true; height: 46px; clicked => { Logic.act(root.delete, 0); } }
+    Main { text: @tr("Save"); }
+}
+
+export component CategoryDialog inherits Standard {
+    title: Form.existing ? @tr("Edit category") : @tr("New category");
+    Field {
+        label: @tr("Name");
+        Input { label: parent.label; autofocus: true; text <=> Form.name; }
+    }
+    Field {
+        label: @tr("Colour");
+        HorizontalLayout {
+            alignment: start;
+            spacing: 7px;
+            for c[i] in Form.colors: Rectangle {
+                width: 30px;
+                height: 30px;
+                border-radius: 15px;
+                border-width: 3px;
+                border-color: i == Form.color ? Theme.text : transparent;
+                accessible-role: button;
+                accessible-label: @tr("Colour") + " " + (i + 1);
+                Rectangle { x: 4px; y: 4px; width: 22px; height: 22px; border-radius: 11px; background: c; }
+                TouchArea { mouse-cursor: pointer; clicked => { Form.color = i; } }
+            }
+        }
+    }
+    SaveButtons { delete: Act.delete-category; }
+}
+
+export component ProductDialog inherits Standard {
+    title: Form.existing ? @tr("Edit product") : @tr("New product");
+    dialog-width: 500px;
+    Field {
+        label: @tr("Name");
+        Input { label: parent.label; autofocus: true; text <=> Form.name; }
+    }
+    HorizontalLayout {
+        spacing: 12px;
+        Field {
+            label: @tr("Price (€)");
+            Input { label: parent.label; text <=> Form.price; placeholder: "0,00"; }
+        }
+        Field {
+            label: @tr("VAT %");
+            Select { label: parent.label; options: ["21%", "9%", "0%"]; index <=> Form.tax; }
+        }
+    }
+    Field {
+        label: @tr("Category");
+        Select { label: parent.label; options: Form.categories; index <=> Form.category; }
+    }
+    Field {
+        label: @tr("Barcode");
+        HorizontalLayout {
+            spacing: 8px;
+            // No "Enter saves" here: a scanner sends Enter after the code.
+            TextField { label: @tr("Barcode"); text <=> Form.barcode; placeholder: @tr("Scan or type barcode"); }
+            Button { text: @tr("Generate"); height: 42px; clicked => { Logic.act(Act.generate-barcode, 0); } }
+        }
+    }
+    HorizontalLayout {
+        spacing: 12px;
+        Field {
+            label: @tr("Stock");
+            Input { label: parent.label; text <=> Form.stock; enabled: Form.track; }
+        }
+        Field {
+            label: @tr("Warn when stock is ≤");
+            Input { label: parent.label; text <=> Form.low; enabled: Form.track; placeholder: @tr("e.g. 5"); }
+        }
+    }
+    HorizontalLayout {
+        spacing: 12px;
+        Field {
+            label: @tr("Supplier");
+            Select { label: parent.label; options: Form.suppliers; index <=> Form.supplier; }
+        }
+        VerticalLayout {
+            horizontal-stretch: 1;
+            preferred-width: 100px;
+            alignment: end;
+            padding-bottom: 6px;
+            Check { text: @tr("Keep track of stock"); checked <=> Form.track; }
+        }
+    }
+    if Form.existing: HorizontalLayout {
+        spacing: 10px;
+        Button { text: @tr("Adjust stock"); fill: true; height: 42px; enabled: Form.track; clicked => { Logic.act(Act.open-stock, 0); } }
+        Button { text: @tr("Delete"); kind: Kind.danger; fill: true; height: 42px; clicked => { Logic.act(Act.delete-product, 0); } }
+    }
+    SaveButtons { deletable: false; }
+}
+
+export component StockDialog inherits Standard {
+    title: @tr("Adjust stock");
+    dialog-width: 400px;
+    Hint { text: Form.info; }
+    Field {
+        label: @tr("Change (positive = add, negative = remove)");
+        Input { label: parent.label; autofocus: true; text <=> Form.amount; }
+    }
+    Field {
+        label: @tr("Reason");
+        Select {
+            label: parent.label;
+            options: [@tr("Purchase / refill"), @tr("Correction (count)"), @tr("Breakage / loss"), @tr("Other")];
+            index <=> Form.reason;
+        }
+    }
+    Buttons { Cancel { } Main { text: @tr("Save"); } }
+}
+
+export component SupplierDialog inherits Standard {
+    title: Form.existing ? @tr("Edit supplier") : @tr("New supplier");
+    Field { label: @tr("Name"); Input { label: parent.label; autofocus: true; text <=> Form.name; } }
+    Field { label: @tr("Contact person"); Input { label: parent.label; text <=> Form.contact; } }
+    Field { label: @tr("Phone"); Input { label: parent.label; text <=> Form.phone; } }
+    Field { label: @tr("Email"); Input { label: parent.label; text <=> Form.email; } }
+    SaveButtons { delete: Act.delete-supplier; }
+}
+
+export component QuickDialog inherits Standard {
+    title: Form.existing ? @tr("Edit quick button") : @tr("New quick button");
+    dialog-width: 400px;
+    Field { label: @tr("Label (text on the button)"); Input { label: parent.label; autofocus: true; text <=> Form.name; placeholder: @tr("e.g. Deposit"); } }
+    Field { label: @tr("VAT %"); Select { label: parent.label; options: ["21%", "9%", "0%"]; index <=> Form.tax; } }
+    SaveButtons { delete: Act.delete-quick; }
+}
+
+export component CustomerDialog inherits Standard {
+    title: Form.existing ? @tr("Edit customer") : @tr("New customer");
+    Field { label: @tr("Name"); Input { label: parent.label; autofocus: true; text <=> Form.name; } }
+    Field { label: @tr("Email"); Input { label: parent.label; text <=> Form.email; } }
+    Field { label: @tr("Phone"); Input { label: parent.label; text <=> Form.phone; } }
+    Field { label: @tr("Address"); Input { label: parent.label; text <=> Form.address; } }
+    Field { label: @tr("Notes"); Input { label: parent.label; text <=> Form.notes; } }
+    SaveButtons { delete: Act.delete-customer; }
+}
+
+export component UserDialog inherits Standard {
+    title: Form.existing ? @tr("Edit employee") : @tr("New employee");
+    dialog-width: 400px;
+    Field { label: @tr("Name"); Input { label: parent.label; autofocus: !Form.admin; enabled: !Form.admin; text <=> Form.name; } }
+    Field {
+        label: @tr("PIN length");
+        HorizontalLayout {
+            spacing: 16px;
+            alignment: start;
+            Check { round: true; width: 110px; text: @tr("4 digits"); checked: Form.pin-length == 0; toggled => { Form.pin-length = 0; Form.pin = Logic.digits(Form.pin, 4); } }
+            Check { round: true; width: 110px; text: @tr("6 digits"); checked: Form.pin-length == 1; toggled => { Form.pin-length = 1; } }
+        }
+    }
+    Field {
+        label: @tr("PIN");
+        Input {
+            label: parent.label;
+            autofocus: Form.admin;
+            digits-only: true;
+            max-length: Form.pin-length == 1 ? 6 : 4;
+            text <=> Form.pin;
+            placeholder: Form.existing ? @tr("Leave empty to keep") : @tr("e.g. 1234");
+        }
+    }
+    if !Form.admin: Check { text: @tr("Active"); checked <=> Form.active; }
+    SaveButtons { deletable: Form.existing && !Form.admin; delete: Act.delete-user; }
+}
+
+export component LabelsDialog inherits Standard {
+    title: @tr("Make price tags");
+    dialog-width: 520px;
+    Field {
+        label: @tr("Size");
+        Select {
+            label: parent.label;
+            options: [@tr("Small (standard, 4 per row)"), @tr("Small-medium (3 per row)"), @tr("Medium (2 per row)"), @tr("Large (1 per row)"), @tr("One tag per A4 page")];
+            index <=> Form.format;
+        }
+    }
+    HorizontalLayout {
+        spacing: 8px;
+        TextField { autofocus: true; text <=> Form.search; placeholder: @tr("Search product or barcode..."); edited(t) => { Logic.say(Act.search-labels, 0, t); } }
+        Button { text: @tr("All"); height: 42px; clicked => { Logic.act(Act.labels-all, 0); } }
+        Button { text: @tr("None"); height: 42px; clicked => { Logic.act(Act.labels-none, 0); } }
+    }
+    box := Rectangle {
+        property <length> line-height: 40px;
+        property <int> from: -1;
+        property <int> over: -1;
+        property <int> over-group: over >= 0 && over < State.labels.length ? State.labels[over].group : 0;
+        property <bool> dragging;
+        property <bool> takes: dragging && (over-group != State.labels[from].group);
+        pure function index-at(y: length) -> int {
+            return floor((y - list.content-y) / line-height);
+        }
+        height: min(290px, max(160px, Screen.height - 450px));
+        border-radius: Theme.radius;
+        border-width: 1px;
+        border-color: dragging && takes && over-group == 0 ? Theme.accent : Theme.border;
+        clip: true;
+        list := ListView {
+            y: 1px;
+            width: parent.width;
+            height: parent.height - 2px;
+            vertical-scrollbar-policy: always-off;
+            horizontal-scrollbar-policy: always-off;
+            for line[i] in State.labels: Rectangle {
+                height: box.line-height;
+                background: box.takes && box.over-group != 0 && line.group == box.over-group ? Theme.accent-soft
+                    : line.kind == 0 ? Theme.surface : line.checked && line.kind == 1 ? Theme.accent-soft : transparent;
+                opacity: box.dragging && (i == box.from || (line.checked && line.kind == 1 && State.labels[box.from].checked)) ? 0.5 : 1;
+                if line.kind == 1: Icon { x: line.group != 0 ? 14px : 6px; y: 11px; size: 18px; thickness: 2.5px; path: Icons.drag; tint: Theme.muted; }
+                if line.kind <= 1: Check {
+                    x: line.kind == 0 ? 12px : line.group != 0 ? 40px : 32px;
+                    y: 5px;
+                    width: 22px;
+                    height: 30px;
+                    label: line.title;
+                    enabled: line.enabled;
+                    checked: line.checked;
+                    toggled => { Logic.act(Act.label-click, i); }
+                }
+                Text {
+                    x: line.kind == 0 ? 42px : line.kind == 1 ? (line.group != 0 ? 70px : 62px) : 14px;
+                    width: parent.width - self.x - (line.kind == 1 ? 100px : line.kind == 0 ? 60px : 14px);
+                    height: parent.height;
+                    text: line.title + (line.sub != "" ? "  (" + line.sub + ")" : "");
+                    color: line.kind >= 2 ? Theme.muted : Theme.text;
+                    font-size: line.kind == 2 || line.kind == 3 ? 13px : 14px;
+                    font-weight: line.kind == 0 || line.kind == 2 ? 600 : 400;
+                    vertical-alignment: center;
+                    overflow: elide;
+                }
+                if line.kind == 0: IconButton {
+                    x: parent.width - 54px;
+                    y: 2px;
+                    icon: line.folded ? Icons.right : Icons.down;
+                    label: @tr("Fold") + " " + line.title;
+                    clicked => { Logic.act(Act.label-fold, i); }
+                }
+                if line.kind == 1: TextField {
+                    x: parent.width - 88px;
+                    y: 4px;
+                    width: 66px;
+                    height: 32px;
+                    centered: true;
+                    digits-only: true;
+                    max-length: 3;
+                    label: @tr("Quantity") + " " + line.title;
+                    enabled: line.checked;
+                    value: line.quantity;
+                    edited(t) => { Logic.say(Act.label-qty, i, t); }
+                }
+                Rectangle { y: parent.height - 1px; height: 1px; background: Theme.divider; }
+            }
+        }
+        // One area over names and check boxes: a tap ticks the line, dragging moves it.
+        grip := TouchArea {
+            x: 0px;
+            width: parent.width - 100px;
+            mouse-cursor: box.dragging ? grabbing : pointer;
+            moved => {
+                if (!box.dragging && box.from >= 0 && box.from < State.labels.length && State.labels[box.from].kind == 1
+                        && (abs(self.mouse-y - self.pressed-y) > 8px || abs(self.mouse-x - self.pressed-x) > 8px)) {
+                    box.dragging = true;
+                }
+                if (box.dragging) { box.over = box.index-at(self.mouse-y); }
+            }
+            pointer-event(e) => {
+                if (e.button == PointerEventButton.left && e.kind == PointerEventKind.down) {
+                    box.from = box.index-at(self.mouse-y);
+                    box.over = -1;
+                } else if (e.kind == PointerEventKind.up && e.button == PointerEventButton.left) {
+                    if (box.dragging) {
+                        box.dragging = false;
+                        if (self.mouse-y > 0px && self.mouse-y < self.height) {
+                            Logic.say(Act.label-drop, box.from, max(0, min(box.over, State.labels.length)));
+                        }
+                    } else if (box.from >= 0 && box.from < State.labels.length) {
+                        Logic.act(Act.label-click, box.from);
+                    }
+                } else if (e.kind == PointerEventKind.cancel) {
+                    box.dragging = false;
+                }
+            }
+        }
+        // Scroll along while dragging near an edge.
+        Timer {
+            interval: 30ms;
+            running: box.dragging;
+            triggered => {
+                if (grip.mouse-y < 40px) { list.content-y = min(0px, list.content-y + 10px); }
+                if (grip.mouse-y > grip.height - 40px) { list.content-y = max(min(0px, list.visible-height - list.content-height), list.content-y - 10px); }
+                box.over = box.index-at(grip.mouse-y);
+            }
+        }
+        ScrollBar {
+            x: parent.width - self.width - 2px;
+            y: 2px;
+            height: parent.height - 4px;
+            content: list.content-height;
+            view: list.visible-height;
+            offset <=> list.content-y;
+        }
+        property <int> wanted: State.labels-scroll-to;
+        function reveal() {
+            if (wanted >= 0) {
+                list.content-y = max(min(0px, list.visible-height - State.labels.length * line-height), -wanted * line-height);
+                State.labels-scroll-to = -1;
+            }
+        }
+        Timer { interval: 20ms; running: box.wanted >= 0; triggered => { self.running = false; box.reveal(); } }
+    }
+    Hint {
+        font-size: 13px;
+        text: @tr("Products without a barcode only get their name and price on the tag. Drag a product onto a session to add it, or out of a session to the list below to remove it. With ticks you drag several at once.");
+    }
+    if Form.info != "": Hint { text: Form.info; color: Theme.text; }
+    Buttons { Cancel { } Main { text: @tr("Make PDF"); } }
+}

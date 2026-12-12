@@ -1,0 +1,389 @@
+import { Palette } from "std-widgets.slint";
+import { Theme, Screen, Icons } from "theme.slint";
+import { Act, Logic, State, Form, Stage, Modal } from "logic.slint";
+import {
+    Button, Check, Dialog, Field, Hint, Icon, IconButton, Kind, NumPad, PinDots, ScrollBar, TextField,
+} from "widgets.slint";
+import { RegisterPage } from "register.slint";
+import { ManagePage, CustomersPage, ReportsPage, SettingsPage } from "pages.slint";
+import {
+    PayDialog, AmountDialog, DiscountDialog, ParkDialog, ParkedDialog, RefundDialog, HistoryDialog, ReceiptDialog,
+    PrintAskDialog, CategoryDialog, ProductDialog, StockDialog, LabelsDialog, SupplierDialog, QuickDialog,
+    CustomerDialog, PinDialog, ShiftCloseDialog, UserDialog,
+} from "dialogs.slint";
+
+export { Theme, Logic, State, Form }
+
+component Logo inherits HorizontalLayout {
+    in property <length> size: 18px;
+    in property <color> color: white;
+    alignment: center;
+    Text { text: "KASSA"; color: root.color; font-size: root.size; font-weight: 700; }
+    Text { text: "."; color: Theme.accent; font-size: root.size; font-weight: 700; }
+}
+
+component NavButton inherits Rectangle {
+    in property <string> text;
+    in property <string> icon;
+    in property <int> page;
+    property <bool> active: State.page == page;
+    accessible-role: tab;
+    accessible-label: text;
+    accessible-action-default => { area.clicked(); }
+    height: 66px;
+    border-radius: Theme.radius;
+    background: active ? Theme.accent : area.has-hover ? #ffffff14 : transparent;
+    Icon {
+        x: (parent.width - self.width) / 2;
+        y: 11px;
+        size: 22px;
+        path: root.icon;
+        tint: root.active || area.has-hover ? white : Theme.sidebar-text;
+    }
+    Text {
+        y: 40px;
+        width: parent.width;
+        text: root.text;
+        color: root.active || area.has-hover ? white : Theme.sidebar-text;
+        font-size: 12px;
+        horizontal-alignment: center;
+        overflow: elide;
+    }
+    area := TouchArea { mouse-cursor: pointer; clicked => { Logic.act(Act.show-page, root.page); } }
+}
+
+component Sidebar inherits Rectangle {
+    width: 88px;
+    background: Theme.sidebar;
+    VerticalLayout {
+        padding-top: 20px;
+        padding-bottom: 16px;
+        Logo { }
+        VerticalLayout {
+            padding: 8px;
+            padding-top: 26px;
+            spacing: 8px;
+            vertical-stretch: 0;
+            NavButton { page: 0; text: @tr("Register"); icon: Icons.cart; }
+            if State.admin: NavButton { page: 1; text: @tr("Manage"); icon: Icons.manage; }
+            if State.admin: NavButton { page: 2; text: @tr("Customers"); icon: Icons.people; }
+            if State.admin: NavButton { page: 3; text: @tr("Reports"); icon: Icons.chart; }
+            if State.admin: NavButton { page: 4; text: @tr("Settings"); icon: Icons.gear; }
+        }
+        Rectangle { vertical-stretch: 1; }
+        if State.user != "": VerticalLayout {
+            padding: 6px;
+            spacing: 6px;
+            Text {
+                height: min(self.preferred-height, 50px);
+                text: State.user;
+                color: Theme.sidebar-text;
+                font-size: 12.5px;
+                horizontal-alignment: center;
+                vertical-alignment: bottom;
+                wrap: word-wrap;
+                overflow: elide;
+            }
+            HorizontalLayout {
+                alignment: center;
+                Rectangle {
+                    width: 48px;
+                    height: 36px;
+                    border-radius: 8px;
+                    border-width: 1px;
+                    border-color: out.has-hover ? white : Theme.sidebar-text;
+                    accessible-role: button;
+                    accessible-label: @tr("Log out");
+                    accessible-action-default => { out.clicked(); }
+                    Icon { x: 14px; y: 8px; size: 20px; path: Icons.logout; tint: out.has-hover ? white : Theme.sidebar-text; }
+                    out := TouchArea { mouse-cursor: pointer; clicked => { Logic.act(Act.log-out, 0); } }
+                }
+            }
+        }
+        Text { text: State.clock; color: Theme.sidebar-text; font-size: 13px; horizontal-alignment: center; }
+        Text { text: State.date; color: Theme.sidebar-text; font-size: 12px; horizontal-alignment: center; }
+    }
+}
+
+/// Full-screen start pages: a card in the middle of a dark background.
+component StartCard inherits Dialog {
+    background: Theme.sidebar;
+    closable: false;
+    dialog-width: 360px;
+}
+
+component SetupScreen inherits StartCard {
+    dialog-width: 400px;
+    enter => { Logic.act(Act.create-admin, 0); }
+    Logo { size: 20px; color: Theme.text; }
+    Text { text: @tr("Welcome, first-time setup"); color: Theme.text; font-size: 22px; font-weight: 700; horizontal-alignment: center; wrap: word-wrap; }
+    Hint { text: @tr("Choose a PIN for the administrator account. With it you can add employees later."); horizontal-alignment: center; }
+    Field {
+        label: @tr("PIN length");
+        HorizontalLayout {
+            spacing: 16px;
+            alignment: start;
+            Check { round: true; width: 120px; text: @tr("4 digits"); checked: Form.pin-length == 0; toggled => { Form.pin-length = 0; Form.pin = Logic.digits(Form.pin, 4); } }
+            Check { round: true; width: 120px; text: @tr("6 digits"); checked: Form.pin-length == 1; toggled => { Form.pin-length = 1; } }
+        }
+    }
+    Field {
+        label: @tr("PIN");
+        TextField {
+            label: parent.label;
+            autofocus: true;
+            digits-only: true;
+            max-length: Form.pin-length == 1 ? 6 : 4;
+            text <=> Form.pin;
+            placeholder: @tr("e.g. 1234");
+            accepted => { Logic.act(Act.create-admin, 0); }
+        }
+    }
+    Button { height: 46px; kind: Kind.primary; text: @tr("Create account"); clicked => { Logic.act(Act.create-admin, 0); } }
+    if State.electron-found: Button { height: 46px; text: @tr("Use the data of the old app"); clicked => { Logic.act(Act.import-electron, 0); } }
+    Button { height: 46px; text: @tr("Import data from a file"); clicked => { Logic.act(Act.import-first, 0); } }
+    if State.status != "": Hint { text: State.status; color: State.status-bad ? Theme.danger : Theme.muted; horizontal-alignment: center; }
+    HorizontalLayout {
+        alignment: center;
+        spacing: 6px;
+        for name[i] in ["English", "Nederlands"]: Button {
+            kind: Kind.plain;
+            font-size: 12px;
+            pad: 12px;
+            text: name;
+            selected: State.language == i;
+            clicked => { Logic.act(Act.set-language, i); }
+        }
+    }
+}
+
+component LoginScreen inherits StartCard {
+    Logo { size: 20px; color: Theme.text; }
+    Text { text: @tr("Who are you?"); color: Theme.text; font-size: 22px; font-weight: 700; horizontal-alignment: center; }
+    for p in State.people: Rectangle {
+        height: max(52px, who.preferred-height + 20px);
+        border-radius: Theme.radius;
+        background: one.has-hover ? Theme.surface-hover : Theme.surface;
+        accessible-role: button;
+        accessible-label: p.title;
+        accessible-action-default => { one.clicked(); }
+        who := Text {
+            x: 14px;
+            width: parent.width - 28px;
+            height: parent.height;
+            text: p.title;
+            color: Theme.text;
+            font-size: 16px;
+            font-weight: 600;
+            horizontal-alignment: center;
+            vertical-alignment: center;
+            wrap: word-wrap;
+        }
+        one := TouchArea { mouse-cursor: pointer; clicked => { Logic.act(Act.choose-user, p.id); } }
+    }
+}
+
+component PinScreen inherits StartCard {
+    enter => { Logic.act(Act.login, 0); }
+    escape => { Logic.act(Act.login-back, 0); }
+    typed(k) => { Logic.say(Act.login-key, 0, k); }
+    Logo { size: 20px; color: Theme.text; }
+    HorizontalLayout { alignment: center; Button { text: "←  " + @tr("Back"); accessible-label: @tr("Back"); clicked => { Logic.act(Act.login-back, 0); } } }
+    Hint { text: State.pin-title; font-size: 16px; horizontal-alignment: center; }
+    PinDots { filled: State.pin-filled; count: State.pin-count; }
+    NumPad { key(k) => { Logic.say(Act.login-key, 0, k); } }
+    Button { height: 46px; kind: Kind.primary; font-size: 16px; text: @tr("Log in"); clicked => { Logic.act(Act.login, 0); } }
+    Text {
+        height: 20px;
+        text: State.status;
+        color: Theme.danger;
+        font-size: 14px;
+        horizontal-alignment: center;
+    }
+}
+
+component ShiftScreen inherits StartCard {
+    enter => { Logic.act(Act.open-shift, 0); }
+    escape => { Logic.act(Act.skip-shift, 0); }
+    Text { text: @tr("Open register"); color: Theme.text; font-size: 22px; font-weight: 700; horizontal-alignment: center; }
+    Hint { text: @tr("Count the starting cash in the drawer and enter it below."); horizontal-alignment: center; }
+    Field {
+        label: @tr("Starting cash (€)");
+        TextField { label: parent.label; autofocus: true; text <=> Form.amount; accepted => { Logic.act(Act.open-shift, 0); } }
+    }
+    HorizontalLayout {
+        spacing: 10px;
+        Button { height: 46px; fill: true; text: @tr("Skip"); clicked => { Logic.act(Act.skip-shift, 0); } }
+        Button { height: 46px; fill: true; kind: Kind.primary; text: @tr("Open register"); clicked => { Logic.act(Act.open-shift, 0); } }
+    }
+}
+
+component Question inherits Dialog {
+    dialog-width: 460px;
+    closable: false;
+    is-question: true;
+    enter => { Logic.act(Act.confirm-yes, 0); }
+    escape => { Logic.act(Act.confirm-no, 0); }
+    Text { text: State.question; color: Theme.text; font-size: 15px; wrap: word-wrap; }
+    HorizontalLayout {
+        padding-top: 6px;
+        spacing: 10px;
+        Button { height: 46px; fill: true; text: @tr("Cancel"); clicked => { Logic.act(Act.confirm-no, 0); } }
+        Button { height: 46px; fill: true; kind: State.question-danger ? Kind.danger : Kind.primary; text: State.question-yes; clicked => { Logic.act(Act.confirm-yes, 0); } }
+    }
+}
+
+component Intro inherits Rectangle {
+    background: Theme.sidebar;
+    property <float> progress: 0;
+    animate progress { duration: 1100ms; easing: ease-out; }
+    init => { progress = 1; }
+    TouchArea { }
+    VerticalLayout {
+        alignment: center;
+        spacing: 24px;
+        Logo { size: 56px; }
+        Text { text: "KassaSystem"; color: Theme.sidebar-text; font-size: 13px; letter-spacing: 3px; horizontal-alignment: center; }
+        HorizontalLayout {
+            alignment: center;
+            Rectangle {
+                width: 160px;
+                height: 3px;
+                border-radius: 2px;
+                background: #ffffff26;
+                Rectangle { x: 0px; width: parent.width * root.progress; border-radius: 2px; background: Theme.accent; }
+            }
+        }
+    }
+}
+
+export component App inherits Window {
+    title: "KassaSystem";
+    icon: @image-url("../assets/icon.png");
+    preferred-width: 1400px;
+    preferred-height: 900px;
+    min-width: 1000px;
+    min-height: 600px;
+    background: Theme.bg;
+    default-font-family: "Segoe UI";
+    default-font-size: 14px;
+
+    changed width => { Screen.width = self.width; }
+    changed height => { Screen.height = self.height; }
+    init => {
+        Screen.width = self.width;
+        Screen.height = self.height;
+        Palette.color-scheme = Theme.index == 1 ? ColorScheme.dark : ColorScheme.light;
+    }
+    property <int> theme: Theme.index;
+    changed theme => { Palette.color-scheme = theme == 1 ? ColorScheme.dark : ColorScheme.light; }
+
+    property <int> scan-wish: State.focus-scan;
+    property <int> search-wish: State.focus-search;
+    changed scan-wish => { refocus.running = true; }
+    changed search-wish => { page0.focus-search(); }
+    // A moment later, when a closing dialog is really gone.
+    refocus := Timer {
+        interval: 1ms;
+        running: false;
+        triggered => {
+            self.running = false;
+            if (State.stage == Stage.main && State.modal == Modal.none && State.question == "") {
+                if (State.page == 0) { page0.focus-scan(); } else { root-keys.focus(); }
+            }
+        }
+    }
+
+    root-keys := FocusScope {
+        capture-key-pressed(event) => {
+            if (event.text == Key.F3 && State.stage == Stage.main && State.modal == Modal.none && State.page == 0) {
+                State.focus-search += 1;
+                return accept;
+            }
+            return reject;
+        }
+        VerticalLayout {
+            if State.update-version != "" && State.stage != Stage.setup: Rectangle {
+                height: 52px;
+                background: Theme.accent;
+                HorizontalLayout {
+                    padding-left: 20px;
+                    padding-right: 12px;
+                    spacing: 10px;
+                    Text { text: @tr("Version {} is available.", State.update-version); color: Theme.on-accent; font-size: 14px; font-weight: 600; vertical-alignment: center; horizontal-stretch: 1; overflow: elide; }
+                    VerticalLayout { alignment: center; Button { text: @tr("Update now"); clicked => { Logic.act(Act.install-update, 0); } } }
+                    VerticalLayout { alignment: center; IconButton { icon: Icons.close; label: @tr("Later"); tint: Theme.on-accent; clicked => { Logic.act(Act.hide-update, 0); } } }
+                }
+            }
+            HorizontalLayout {
+                vertical-stretch: 1;
+                Sidebar { }
+                Rectangle {
+                    horizontal-stretch: 1;
+                    clip: true;
+                    // Always there, so the cart, search and scroll position survive a look at another page.
+                    page0 := RegisterPage { width: parent.width; height: parent.height; visible: State.page == 0; }
+                    if State.page == 1: ManagePage { width: parent.width; height: parent.height; }
+                    if State.page == 2: CustomersPage { width: parent.width; height: parent.height; }
+                    if State.page == 3: ReportsPage { width: parent.width; height: parent.height; }
+                    if State.page == 4: SettingsPage { width: parent.width; height: parent.height; }
+                }
+            }
+        }
+
+        if State.modal == Modal.pay: PayDialog { }
+        if State.modal == Modal.amount: AmountDialog { }
+        if State.modal == Modal.discount: DiscountDialog { }
+        if State.modal == Modal.park: ParkDialog { }
+        if State.modal == Modal.parked: ParkedDialog { }
+        if State.modal == Modal.refund: RefundDialog { }
+        if State.modal == Modal.history: HistoryDialog { }
+        if State.modal == Modal.receipt: ReceiptDialog { }
+        if State.modal == Modal.print-ask: PrintAskDialog { }
+        if State.modal == Modal.category: CategoryDialog { }
+        if State.modal == Modal.product: ProductDialog { }
+        if State.modal == Modal.stock: StockDialog { }
+        if State.modal == Modal.labels: LabelsDialog { }
+        if State.modal == Modal.supplier: SupplierDialog { }
+        if State.modal == Modal.quick: QuickDialog { }
+        if State.modal == Modal.customer: CustomerDialog { }
+        if State.modal == Modal.pin: PinDialog { }
+        if State.modal == Modal.shift-close: ShiftCloseDialog { }
+        if State.modal == Modal.user: UserDialog { }
+
+        if State.stage == Stage.setup: SetupScreen { }
+        if State.stage == Stage.login: LoginScreen { }
+        if State.stage == Stage.pin: PinScreen { }
+        if State.stage == Stage.shift: ShiftScreen { }
+
+        if State.question != "": Question { }
+
+        if State.busy != "": Rectangle {
+            background: #0f141e8c;
+            TouchArea { }
+            waiting := FocusScope { key-pressed => { accept } }
+            init => { waiting.focus(); }
+            Rectangle {
+                width: min(parent.width - 40px, words.preferred-width + 60px);
+                height: 70px;
+                border-radius: 14px;
+                background: Theme.panel;
+                words := Text { width: parent.width; height: parent.height; text: State.busy; color: Theme.text; font-size: 15px; font-weight: 600; horizontal-alignment: center; vertical-alignment: center; overflow: elide; }
+            }
+        }
+
+        if State.toast != "": Rectangle {
+            x: (parent.width - self.width) / 2;
+            y: parent.height - self.height - 24px;
+            width: min(parent.width - 40px, note.preferred-width + 40px);
+            height: 46px;
+            border-radius: 10px;
+            border-width: 1px;
+            border-color: #ffffff30;
+            background: #1a1f2b;
+            note := Text { x: 20px; width: parent.width - 40px; height: parent.height; text: State.toast; color: white; font-size: 14px; horizontal-alignment: center; vertical-alignment: center; overflow: elide; }
+        }
+
+        if State.intro: Intro { }
+    }
+}

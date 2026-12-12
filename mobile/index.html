@@ -1,0 +1,149 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>KASSA Mobile</title>
+<link rel="manifest" href="manifest.json">
+<link rel="icon" href="icon.svg">
+<link rel="apple-touch-icon" href="icon.svg">
+<link rel="stylesheet" href="css/mobile.css">
+</head>
+<body>
+
+<div class="topbar">
+  <h1>KASSA</h1>
+  <div><span class="conn-dot" id="conn-dot"></span><span id="conn-label" style="font-size:13px; color:var(--text-muted)">connecting...</span></div>
+</div>
+
+<main>
+
+    <section class="view" id="view-token-gate">
+    <div class="card token-gate">
+      <p>This phone is not paired yet.</p>
+      <p style="color:var(--text-muted); font-size:14px">On the register, go to <strong>Settings &rarr; Advanced &rarr; Mobile app</strong> and scan the QR code again.</p>
+    </div>
+  </section>
+
+    <section class="view" id="view-scan">
+    <div class="scan-frame" id="scan-frame">
+      <video id="scan-video" autoplay muted playsinline></video>
+      <div class="scan-guide"></div>
+      <button class="torch-btn" id="btn-torch" style="display:none" title="Flashlight">&#128294;</button>
+    </div>
+    <div class="zoom-row" id="zoom-row" style="display:none">
+      <span class="zoom-icon">&minus;</span>
+      <input type="range" id="zoom-slider" min="1" max="1" step="0.1" value="1">
+      <span class="zoom-icon">+</span>
+    </div>
+    <div class="manual-row">
+      <input type="text" id="manual-barcode" placeholder="Or type a barcode" inputmode="numeric">
+      <button class="btn-secondary" id="btn-manual-lookup">Search</button>
+    </div>
+    <button class="btn-link" id="btn-new-product-direct">Add manually (without barcode)</button>
+    <div class="status-msg" id="scan-status"></div>
+
+        <div class="card session-bar">
+      <div class="session-info" id="session-info">No active session</div>
+      <div class="session-name-row" id="session-name-row" style="display:none">
+        <input type="text" id="session-name-input" placeholder="Name for this session">
+      </div>
+      <div class="session-buttons">
+        <button class="btn-secondary" id="btn-session-start">Start session</button>
+        <button class="btn-secondary" id="btn-session-resume" style="display:none">Resume session</button>
+        <button class="btn-secondary" id="btn-session-pause" style="display:none">Pause session</button>
+        <button class="btn-secondary" id="btn-session-stop" style="display:none">Stop session</button>
+      </div>
+      <button class="btn-link" id="btn-session-browse">Find old sessions</button>
+    </div>
+  </section>
+
+    <section class="view" id="view-sessions">
+    <div class="manual-row">
+      <input type="text" id="sessions-search" placeholder="Search session by name">
+    </div>
+    <div id="sessions-list"></div>
+    <button class="btn-secondary btn-block" id="btn-sessions-back">Back to scanning</button>
+  </section>
+
+    <section class="view" id="view-detail">
+    <div class="card product-detail">
+      <h2 id="detail-name"></h2>
+      <div class="detail-row"><span class="label">Price</span><span id="detail-price"></span></div>
+      <div class="detail-row"><span class="label">Barcode</span><span id="detail-barcode"></span></div>
+      <div class="detail-row"><span class="label">Category</span><span id="detail-category"></span></div>
+      <div class="detail-row"><span class="label">VAT</span><span id="detail-tax"></span></div>
+      <div class="detail-row"><span class="label">Stock</span><span id="detail-stock"></span></div>
+      <div class="detail-row"><span class="label">Supplier</span><span id="detail-supplier"></span></div>
+      <button class="btn-primary" id="btn-edit-product">Edit</button>
+      <button class="btn-secondary btn-block" id="btn-back-to-scan">Back to scanning</button>
+    </div>
+  </section>
+
+    <section class="view" id="view-form">
+    <div class="card">
+      <h2 id="form-title">New product</h2>
+      <input type="hidden" id="product-id">
+
+      <label>Name</label>
+      <input type="text" id="product-name">
+
+      <div class="form-row-inline">
+        <div>
+          <label>Price (&euro;)</label>
+          <input type="number" step="0.01" id="product-price">
+        </div>
+        <div>
+          <label>VAT %</label>
+          <select id="product-tax">
+            <option value="21">21%</option>
+            <option value="9">9%</option>
+            <option value="0">0%</option>
+          </select>
+        </div>
+      </div>
+
+      <label>Category</label>
+      <select id="product-category"></select>
+
+      <label>Barcode</label>
+      <div class="barcode-row">
+        <input type="text" id="product-barcode" placeholder="Scan or type barcode">
+        <button class="btn-secondary" id="btn-generate-barcode">Generate</button>
+      </div>
+
+      <div class="form-row-inline">
+        <div class="form-row-checkbox">
+          <input type="checkbox" id="product-track-stock">
+          <label style="margin:0" for="product-track-stock">Track stock</label>
+        </div>
+        <div>
+          <label>Stock</label>
+          <input type="number" step="1" id="product-stock">
+        </div>
+      </div>
+
+      <div class="form-row-inline">
+        <div>
+          <label>Supplier</label>
+          <select id="product-supplier"><option value="">None</option></select>
+        </div>
+        <div>
+          <label>Warn at stock &le;</label>
+          <input type="number" step="1" id="product-low-stock" placeholder="e.g. 5">
+        </div>
+      </div>
+
+      <button class="btn-primary" id="btn-save-product">Save</button>
+      <button class="btn-link" id="btn-cancel-form">Cancel</button>
+      <div class="status-msg" id="form-status"></div>
+    </div>
+  </section>
+
+</main>
+
+<script src="js/vendor/zxing-browser.min.js"></script>
+<script src="js/i18n.js"></script>
+<script src="js/mobile.js"></script>
+</body>
+</html>

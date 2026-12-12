@@ -1,0 +1,14 @@
+# The register often runs Windows 7. Rust's normal Windows target needs
+# Windows 10, so we build the "win7" variant of the standard library.
+# RUSTC_BOOTSTRAP is required for `build-std` on the stable toolchain.
+[env]
+RUSTC_BOOTSTRAP = "1"
+
+[target.x86_64-win7-windows-msvc]
+rustflags = [
+  "-Ctarget-feature=+crt-static",
+  # Windows 8+ only DLLs: never loaded unless actually called.
+  "--cfg", "windows_slim_errors",
+  "-Clink-arg=/DELAYLOAD:combase.dll",
+  "-Clink-arg=delayimp.lib",
+]

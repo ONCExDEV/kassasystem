@@ -1,0 +1,64 @@
+[package]
+name = "kassasystem"
+version = "1.0.0"
+edition = "2021"
+description = "Lightweight point of sale for Windows"
+repository = "https://github.com/ONCExDEV/kassasystem"
+publish = false
+
+[lib]
+name = "kassasystem"
+path = "src/lib.rs"
+
+[[bin]]
+name = "KassaSystem"
+path = "src/main.rs"
+
+[dependencies]
+slint = { version = "1.19", default-features = false, features = ["std", "compat-1-2", "backend-winit", "renderer-software", "software-renderer-systemfonts", "raw-window-handle-06"] }
+rusqlite = { version = "0.44", features = ["bundled"] }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+chrono = { version = "0.4", default-features = false, features = ["clock", "std"] }
+unicode-normalization = "0.1"
+qrcode = { version = "0.15", default-features = false }
+rfd = { version = "0.18", default-features = false }
+serialport = { version = "4", default-features = false }
+getrandom = "0.3"
+raw-window-handle = "0.6"
+sha2 = "0.10"
+if-addrs = "0.14"
+# phone server
+axum = { version = "0.8", default-features = false, features = ["http1", "json", "tokio", "ws", "query"] }
+axum-server = { version = "0.9", default-features = false, features = ["tls-rustls-no-provider"] }
+tokio = { version = "1", features = ["rt", "net", "sync", "time"] }
+rustls = { version = "0.23", default-features = false, features = ["ring", "std", "tls12"] }
+rcgen = { version = "0.14", default-features = false, features = ["ring", "pem"] }
+# update check
+ureq = { version = "3", default-features = false, features = ["rustls"] }
+
+[target.'cfg(windows)'.dependencies]
+windows-sys = { version = "0.61", features = [
+  "Win32_Foundation", "Win32_Graphics_Printing", "Win32_Graphics_Gdi", "Win32_System_Threading",
+  "Win32_Security", "Win32_UI_WindowsAndMessaging", "Win32_UI_Shell", "Win32_System_Console",
+] }
+
+[build-dependencies]
+slint-build = "1.19"
+winresource = "0.1"
+
+[dev-dependencies]
+png = "0.17"
+i-slint-backend-testing = "=1.19.1"
+
+[profile.release]
+opt-level = "s"
+lto = true
+codegen-units = 1
+panic = "abort"
+strip = true
+
+# The interface test draws hundreds of pictures; that takes ages without this.
+[profile.dev.package."*"]
+opt-level = 2
+debug = false

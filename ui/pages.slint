@@ -1,0 +1,639 @@
+import { ListView } from "std-widgets.slint";
+import { AboutSlint } from "std-widgets.slint";
+import { Theme, Screen, Icons } from "theme.slint";
+import { Act, Logic, State, Line } from "logic.slint";
+import {
+    Button, Check, DateField, Field, Hint, IconButton, Kind, Panel, Scroll, ScrollBar, Select, Table, Tabs, TextField,
+} from "widgets.slint";
+import { ReceiptPaper } from "dialogs.slint";
+
+/// Button in the top right corner of a panel.
+component Corner inherits Button {
+    y: 12px;
+    width: self.min-width;
+    height: 40px;
+    kind: Kind.primary;
+}
+
+component SearchRow inherits Rectangle {
+    in property <string> placeholder;
+    callback edited(string);
+    height: 62px;
+    vertical-stretch: 0;
+    TextField {
+        x: 18px;
+        y: 10px;
+        width: parent.width - 36px;
+        placeholder: root.placeholder;
+        edited(t) => { root.edited(t); }
+    }
+    Rectangle { y: parent.height - 1px; height: 1px; background: Theme.border; }
+}
+
+component CategoryRow inherits Rectangle {
+    in property <string> name;
+    in property <color> dot;
+    in property <bool> active;
+    in property <bool> editable;
+    callback clicked;
+    callback edit;
+    height: 40px;
+    border-radius: 8px;
+    background: active ? Theme.accent-soft : area.has-hover ? Theme.surface : transparent;
+    accessible-role: list-item;
+    accessible-label: name;
+    accessible-action-default => { root.clicked(); }
+    area := TouchArea { mouse-cursor: pointer; clicked => { root.clicked(); } }
+    Rectangle { x: 10px; y: 13px; width: 14px; height: 14px; border-radius: 7px; background: root.dot; }
+    Text {
+        x: 34px;
+        width: parent.width - 78px;
+        height: parent.height;
+        text: root.name;
+        color: Theme.text;
+        font-size: 14px;
+        font-weight: 500;
+        vertical-alignment: center;
+        overflow: elide;
+    }
+    if root.editable: IconButton {
+        x: parent.width - 40px;
+        y: 2px;
+        icon: Icons.pencil;
+        icon-size: 16px;
+        label: @tr("Edit") + " " + root.name;
+        clicked => { root.edit(); }
+    }
+}
+
+export component ManagePage inherits VerticalLayout {
+    Tabs {
+        titles: [@tr("Categories & Products"), @tr("Suppliers"), @tr("VAT quick buttons"), @tr("Scan sessions")];
+        index <=> State.manage-tab;
+        chosen(i) => { Logic.act(Act.show-tab, i); }
+    }
+    VerticalLayout {
+        padding: 20px;
+        vertical-stretch: 1;
+        if State.manage-tab == 0: HorizontalLayout {
+            spacing: 20px;
+            Rectangle {
+                width: Screen.width < 1200px ? 240px : 270px;
+                Panel {
+                    width: parent.width;
+                    height: parent.height;
+                    title: @tr("Categories");
+                    header-space: 100px;
+                    body-padding: 0px;
+                    Rectangle {
+                        vertical-stretch: 1;
+                        min-height: 80px;
+                        list := ListView {
+                            x: 12px;
+                            y: 12px;
+                            width: parent.width - 24px;
+                            height: parent.height - 24px;
+                            vertical-scrollbar-policy: always-off;
+                            horizontal-scrollbar-policy: always-off;
+                            // The first chip stands for all products.
+                            for c[i] in State.chips: CategoryRow {
+                                name: i == 0 ? @tr("All products") : c.name;
+                                dot: i == 0 ? #94a3b8 : c.color;
+                                active: State.category == c.id;
+                                editable: i > 0;
+                                clicked => { Logic.act(Act.filter-category, c.id); }
+                                edit => { Logic.act(Act.edit-category, c.id); }
+                            }
+                        }
+                        ScrollBar { x: parent.width - self.width; height: parent.height; content: list.content-height; view: list.visible-height; offset <=> list.content-y; }
+                    }
+                }
+                Corner { x: parent.width - self.width - 16px; text: @tr("+ New"); accessible-label: @tr("New category"); clicked => { Logic.act(Act.edit-category, 0); } }
+            }
+            Rectangle {
+                horizontal-stretch: 1;
+                Panel {
+                    width: parent.width;
+                    height: parent.height;
+                    title: @tr("Products");
+                    header-space: 330px;
+                    body-padding: 0px;
+                    VerticalLayout {
+                        SearchRow { placeholder: @tr("Search product or barcode..."); edited(t) => { Logic.say(Act.search-products, 0, t); } }
+                        VerticalLayout {
+                            padding: 10px;
+                            Table {
+                                pencil: true;
+                                lines: State.products;
+                                empty: @tr("No products found");
+                                columns: [
+                                    { title: @tr("Name"), share: 3 },
+                                    // No room on a small screen; the list on the left shows it.
+                                    { title: @tr("Category"), share: Screen.width < 1200px ? 0 : 1.6 },
+                                    { title: @tr("Price"), width: 82px },
+                                    { title: @tr("VAT"), width: 58px },
+                                    { title: @tr("Barcode"), width: 132px },
+                                    { title: @tr("Stock"), width: 84px },
+                                ];
+                                open(id) => { Logic.act(Act.edit-product, id); }
+                            }
+                        }
+                    }
+                }
+                HorizontalLayout {
+                    x: parent.width - self.width - 16px;
+                    y: 12px;
+                    width: self.preferred-width;
+                    height: 40px;
+                    spacing: 8px;
+                    Button { text: @tr("Price tags (PDF)"); clicked => { Logic.act(Act.open-labels, 0); } }
+                    Button { text: @tr("+ New product"); kind: Kind.primary; clicked => { Logic.act(Act.edit-product, 0); } }
+                }
+            }
+        }
+        if State.manage-tab == 1: Rectangle {
+            Panel {
+                width: parent.width;
+                height: parent.height;
+                title: @tr("Suppliers");
+                header-space: 200px;
+                body-padding: 10px;
+                Table {
+                    pencil: true;
+                    lines: State.suppliers;
+                    empty: @tr("No suppliers yet");
+                    columns: [{ title: @tr("Name"), share: 2 }, { title: @tr("Contact person"), share: 1.5 }, { title: @tr("Phone"), share: 1 }, { title: @tr("Email"), share: 2 }];
+                    open(id) => { Logic.act(Act.edit-supplier, id); }
+                }
+            }
+            Corner { x: parent.width - self.width - 16px; text: @tr("+ New supplier"); clicked => { Logic.act(Act.edit-supplier, 0); } }
+        }
+        if State.manage-tab == 2: Rectangle {
+            Panel {
+                width: parent.width;
+                height: parent.height;
+                title: @tr("VAT quick buttons (register)");
+                header-space: 180px;
+                body-padding: 18px;
+                Hint { text: @tr("Extra buttons next to the two fixed ones (9% and 21%) for amounts without a scanned product. Turn all quick buttons on or off under Settings > General."); }
+                Table {
+                    pencil: true;
+                    lines: State.quick-buttons;
+                    empty: @tr("No quick buttons of your own yet");
+                    columns: [{ title: @tr("Label"), share: 1 }, { title: @tr("VAT"), width: 120px }];
+                    open(id) => { Logic.act(Act.edit-quick, id); }
+                }
+            }
+            Corner { x: parent.width - self.width - 16px; text: @tr("+ New button"); clicked => { Logic.act(Act.edit-quick, 0); } }
+        }
+        if State.manage-tab == 3: Panel {
+            title: @tr("Scan sessions");
+            body-padding: 0px;
+            VerticalLayout {
+                SearchRow { placeholder: @tr("Search session by name..."); edited(t) => { Logic.say(Act.search-sessions, 0, t); } }
+                VerticalLayout {
+                    padding: 10px;
+                    Table {
+                        lines: State.sessions;
+                        empty: @tr("No sessions found");
+                        first: @tr("Price tags");
+                        second: @tr("Delete");
+                        buttons-width: 210px;
+                        columns: [{ title: @tr("Name"), share: 2 }, { title: @tr("Status"), share: 1 }, { title: @tr("Products"), share: 0.7 }, { title: @tr("Created"), width: 150px }];
+                        open(id) => { Logic.act(Act.session-labels, id); }
+                        extra(id) => { Logic.act(Act.delete-session, id); }
+                    }
+                }
+            }
+        }
+    }
+}
+
+export component CustomersPage inherits VerticalLayout {
+    padding: 20px;
+    Rectangle {
+        Panel {
+            width: parent.width;
+            height: parent.height;
+            title: @tr("Customers");
+            header-space: 200px;
+            body-padding: 0px;
+            VerticalLayout {
+                SearchRow { placeholder: @tr("Search customer..."); edited(t) => { Logic.say(Act.search-customers, 0, t); } }
+                VerticalLayout {
+                    padding: 10px;
+                    Table {
+                        pencil: true;
+                        lines: State.customers;
+                        empty: @tr("No customers found");
+                        columns: [{ title: @tr("Name"), share: 2 }, { title: @tr("Email"), share: 2 }, { title: @tr("Phone"), share: 1.2 }, { title: @tr("Address"), share: 2.4 }];
+                        open(id) => { Logic.act(Act.edit-customer, id); }
+                    }
+                }
+            }
+        }
+        Corner { x: parent.width - self.width - 16px; text: @tr("+ New customer"); clicked => { Logic.act(Act.edit-customer, 0); } }
+    }
+}
+
+component Stat inherits Rectangle {
+    in property <string> label;
+    in property <string> value;
+    horizontal-stretch: 1;
+    height: 102px;
+    border-radius: 14px;
+    border-width: 1px;
+    border-color: Theme.border;
+    background: Theme.panel;
+    Text { x: 20px; y: 18px; width: parent.width - 40px; text: root.label; color: Theme.muted; font-size: 13px; overflow: elide; }
+    Text { x: 20px; y: 42px; width: parent.width - 40px; text: root.value; color: Theme.accent; font-size: 28px; font-weight: 800; overflow: elide; }
+}
+
+export component ReportsPage inherits Scroll {
+    Rectangle {
+        height: 70px;
+        border-radius: 14px;
+        border-width: 1px;
+        border-color: Theme.border;
+        background: Theme.panel;
+        HorizontalLayout {
+            padding: 14px;
+            padding-left: 18px;
+            padding-right: 18px;
+            spacing: 12px;
+            Text { text: @tr("From:"); color: Theme.muted; font-size: 13px; font-weight: 600; vertical-alignment: center; }
+            DateField { label: @tr("From:"); date <=> State.report-from; chosen => { Logic.act(Act.load-report, 0); } }
+            Text { text: @tr("To:"); color: Theme.muted; font-size: 13px; font-weight: 600; vertical-alignment: center; }
+            DateField { label: @tr("To:"); date <=> State.report-to; chosen => { Logic.act(Act.load-report, 0); } }
+            Select { label: @tr("Employee"); min-width: 110px; max-width: 280px; options: State.report-users; index <=> State.report-user; chosen => { Logic.act(Act.load-report, 0); } }
+            Rectangle { horizontal-stretch: 2; min-width: 0px; }
+            Button { text: @tr("Export CSV"); height: 42px; clicked => { Logic.act(Act.export-csv, 0); } }
+            Button { text: @tr("Reset reports"); kind: Kind.danger; height: 42px; clicked => { Logic.act(Act.reset-reports, 0); } }
+        }
+    }
+    HorizontalLayout {
+        spacing: 16px;
+        Stat { label: @tr("Revenue"); value: State.revenue; }
+        Stat { label: @tr("Number of sales"); value: State.sale-count; }
+        Stat { label: @tr("Discount"); value: State.discounts; }
+    }
+    HorizontalLayout {
+        spacing: 20px;
+        property <length> tall: 124px + max(1, min(8, max(State.report-vat.length, State.report-staff.length))) * 40px;
+        height: tall;
+        Panel {
+            horizontal-stretch: 1;
+            preferred-width: 100px;
+            title: @tr("VAT breakdown");
+            body-padding: 10px;
+            Table { lines: State.report-vat; empty: @tr("No sales"); columns: [{ title: @tr("Rate"), share: 1 }, { title: @tr("Revenue incl. VAT"), share: 1.4, right: true }, { title: @tr("VAT amount"), share: 1.2, right: true }]; }
+        }
+        Panel {
+            horizontal-stretch: 1;
+            preferred-width: 100px;
+            title: @tr("Per employee");
+            body-padding: 10px;
+            Table { lines: State.report-staff; empty: @tr("No sales"); columns: [{ title: @tr("Employee"), share: 2 }, { title: @tr("Number"), share: 1, right: true }, { title: @tr("Revenue"), share: 1.2, right: true }]; }
+        }
+    }
+    HorizontalLayout {
+        spacing: 20px;
+        property <length> tall: 124px + max(1, min(9, max(State.report-products.length, State.report-sales.length))) * 40px;
+        height: tall;
+        Panel {
+            horizontal-stretch: 1;
+            preferred-width: 100px;
+            title: @tr("Best sellers");
+            body-padding: 10px;
+            Table { lines: State.report-products; empty: @tr("No sales"); columns: [{ title: @tr("Product"), share: 1 }, { title: @tr("Number"), width: 80px, right: true }, { title: @tr("Revenue"), width: 110px, right: true }]; }
+        }
+        Panel {
+            horizontal-stretch: 1;
+            preferred-width: 100px;
+            title: @tr("Sales");
+            body-padding: 10px;
+            Table { lines: State.report-sales; empty: @tr("No sales"); columns: [{ title: @tr("Time"), width: 104px }, { title: @tr("Employee"), share: 1 }, { title: @tr("Payment"), share: 1.25 }, { title: @tr("Total"), width: 86px, right: true }]; }
+        }
+    }
+}
+
+// ---------------------------------------------------------------- settings
+
+component Status inherits Text {
+    in property <bool> bad;
+    color: bad ? Theme.danger : Theme.success;
+    font-size: 13.5px;
+    font-weight: 600;
+    wrap: word-wrap;
+    vertical-alignment: center;
+}
+
+component Save inherits Button {
+    in property <Act> act;
+    text: @tr("Save");
+    kind: Kind.primary;
+    clicked => { Logic.act(self.act, 0); }
+}
+
+/// Left-aligned row of buttons that wraps when there is no room.
+component Row-of-buttons inherits FlexboxLayout {
+    spacing: 8px;
+    flex-wrap: wrap;
+}
+
+/// Two columns next to each other on normal screens, below each other on narrow ones.
+component Column-box inherits VerticalLayout {
+    in property <length> share;
+    width: share;
+    spacing: 20px;
+    alignment: start;
+}
+
+component GeneralTab inherits Scroll {
+    property <length> half: (self.inner-width - 20px) / 2;
+    HorizontalLayout {
+        spacing: 20px;
+        Column-box {
+            share: root.half;
+            Panel {
+                title: @tr("Language");
+                Hint { text: @tr("Applies to the whole app and to printed receipts."); }
+                Select { label: @tr("Language"); options: ["English", "Nederlands"]; index <=> State.language; chosen(i) => { Logic.act(Act.set-language, i); } }
+            }
+            Panel {
+                title: @tr("Theme");
+                Hint { text: @tr("Applies to all employees on this device."); }
+                HorizontalLayout {
+                    alignment: start;
+                    spacing: 6px;
+                    for t[i] in [
+                        { name: @tr("Standard"), color: #2f6fed },
+                        { name: @tr("Dark"), color: #2b3040 },
+                        { name: @tr("Green"), color: #1a9e6e },
+                        { name: @tr("Purple"), color: #7c3aed },
+                        { name: @tr("Orange"), color: #e8630f },
+                    ]: Rectangle {
+                        width: 74px;
+                        height: 74px;
+                        border-radius: 8px;
+                        background: pick.has-hover ? Theme.surface : transparent;
+                        accessible-role: button;
+                        accessible-label: t.name;
+                        accessible-action-default => { pick.clicked(); }
+                        Rectangle {
+                            x: (parent.width - self.width) / 2;
+                            y: 3px;
+                            width: 46px;
+                            height: 46px;
+                            border-radius: 23px;
+                            border-width: 3px;
+                            border-color: Theme.index == i ? Theme.text : transparent;
+                            Rectangle { x: 5px; y: 5px; width: 36px; height: 36px; border-radius: 18px; background: t.color; border-width: 1px; border-color: #80808060; }
+                        }
+                        Text {
+                            y: 52px;
+                            width: parent.width;
+                            text: t.name;
+                            color: Theme.index == i ? Theme.text : Theme.muted;
+                            font-size: 12px;
+                            font-weight: Theme.index == i ? 600 : 400;
+                            horizontal-alignment: center;
+                            overflow: elide;
+                        }
+                        pick := TouchArea { mouse-cursor: pointer; clicked => { Logic.act(Act.set-theme, i); } }
+                    }
+                }
+            }
+            Panel {
+                title: @tr("Quick buttons (register)");
+                Hint { text: @tr("Fixed buttons for amounts without a scanned product (such as a deposit or a service), each with its own VAT rate. Make your own under Manage > VAT quick buttons."); }
+                Check { text: @tr("Show VAT quick buttons in the register"); checked <=> State.quick-enabled; toggled => { Logic.act(Act.save-quick-setting, 0); } }
+            }
+        }
+        Column-box {
+            share: root.half;
+            Panel {
+                title: @tr("Version and updates");
+                Text { text: "KassaSystem " + State.version; color: Theme.text; font-size: 15px; font-weight: 600; }
+                Hint { text: @tr("The app looks for a new version by itself and tells you when there is one. Your data stays as it is."); }
+                Row-of-buttons {
+                    Button { text: @tr("Check for updates"); clicked => { Logic.act(Act.check-update, 0); } }
+                    if State.update-version != "": Button { text: @tr("Update now"); kind: Kind.primary; clicked => { Logic.act(Act.install-update, 0); } }
+                }
+                if State.update-status != "": Hint { text: State.update-status; color: Theme.text; }
+            }
+            Panel {
+                title: @tr("Licence");
+                Hint { text: @tr("Simple offline key: no strong copy protection, just a basic check."); }
+                Field {
+                    label: @tr("Licence key");
+                    TextField { label: parent.label; text <=> State.license; placeholder: "XXXX-XXXX-XXXX-XXXX"; accepted => { Logic.act(Act.save-license, 0); } }
+                }
+                HorizontalLayout {
+                    spacing: 12px;
+                    Save { act: Act.save-license; }
+                    Status { text: State.license-status; bad: !State.license-ok; horizontal-stretch: 1; }
+                }
+            }
+            Panel {
+                title: @tr("About");
+                HorizontalLayout {
+                    alignment: start;
+                    AboutSlint { width: 220px; height: 110px; }
+                }
+            }
+        }
+    }
+}
+
+component ReceiptTab inherits Scroll {
+    property <length> half: self.inner-width - 320px;
+    HorizontalLayout {
+        spacing: 20px;
+        Column-box {
+            share: root.half;
+            Panel {
+                title: @tr("Shop details");
+                Hint { text: @tr("These details are printed at the top of the receipt."); }
+                Field { label: @tr("Shop name"); TextField { label: parent.label; text <=> State.shop-name; edited => { Logic.act(Act.shop-edited, 0); } accepted => { Logic.act(Act.save-shop, 0); } } }
+                Field { label: @tr("Address (street + number)"); TextField { label: parent.label; text <=> State.shop-address; edited => { Logic.act(Act.shop-edited, 0); } accepted => { Logic.act(Act.save-shop, 0); } } }
+                Field { label: @tr("Postcode + city"); TextField { label: parent.label; text <=> State.shop-city; edited => { Logic.act(Act.shop-edited, 0); } accepted => { Logic.act(Act.save-shop, 0); } } }
+                HorizontalLayout { alignment: start; Save { act: Act.save-shop; } }
+            }
+            Rectangle {
+                height: printer.preferred-height;
+                printer := Panel {
+                    width: parent.width;
+                    height: parent.height;
+                    title: @tr("Receipt printer & cash drawer");
+                    header-space: 60px;
+                    Hint { text: @tr("Choose the Windows printer that is your receipt printer. The cash drawer is opened through the same printer."); }
+                    Field { label: @tr("Printer"); Select { label: parent.label; options: State.printers; index <=> State.printer; } }
+                    Field { label: @tr("Paper width"); Select { label: parent.label; options: [@tr("58 mm (32 characters)"), @tr("80 mm (48 characters)")]; index <=> State.paper-width; } }
+                    Row-of-buttons {
+                        Save { act: Act.save-printer; }
+                        Button { text: @tr("Print test receipt"); clicked => { Logic.act(Act.test-print, 0); } }
+                        Button { text: @tr("Open drawer"); clicked => { Logic.act(Act.test-drawer, 0); } }
+                    }
+                    if State.printer-status != "": Status { text: State.printer-status; bad: State.printer-bad; }
+                }
+                IconButton { x: parent.width - 56px; y: 12px; size: 40px; filled: true; icon: Icons.refresh; label: @tr("Refresh printer list"); clicked => { Logic.act(Act.refresh-printers, 0); } }
+            }
+        }
+        VerticalLayout {
+            width: 300px;
+            spacing: 10px;
+            alignment: start;
+            Text { text: @tr("Example of the receipt"); color: Theme.muted; font-size: 13px; font-weight: 600; horizontal-alignment: center; }
+            ReceiptPaper { paper: State.example; }
+        }
+    }
+}
+
+component StaffTab inherits Scroll {
+    Rectangle {
+        height: staff.preferred-height;
+        staff := Panel {
+            width: parent.width;
+            height: parent.height;
+            title: @tr("Staff");
+            header-space: 200px;
+            Hint { text: @tr("Employees can only use the register. Only the administrator sees the other pages."); }
+            Table {
+                pencil: true;
+                lines: State.staff;
+                empty: @tr("No employees yet");
+                columns: [{ title: @tr("Name"), share: 2 }, { title: @tr("Role"), share: 1 }, { title: @tr("Active"), share: 0.6 }];
+                open(id) => { Logic.act(Act.edit-user, id); }
+            }
+        }
+        Corner { x: parent.width - self.width - 16px; text: @tr("+ New employee"); clicked => { Logic.act(Act.edit-user, 0); } }
+    }
+}
+
+component ShiftTab inherits Scroll {
+    property <length> half: (self.inner-width - 20px) / 2;
+    HorizontalLayout {
+        spacing: 20px;
+        Column-box {
+            share: root.half;
+            Panel {
+                title: @tr("Register / shift");
+                Hint { text: State.shift-status; color: Theme.text; }
+                Row-of-buttons {
+                    Button { text: @tr("Print X report (interim)"); clicked => { Logic.act(Act.print-x, 0); } }
+                    Button { text: @tr("Close register (Z report)"); kind: Kind.primary; clicked => { Logic.act(Act.close-shift, 0); } }
+                }
+            }
+        }
+        Column-box {
+            share: root.half;
+            Panel {
+                title: @tr("Keeping receipts");
+                Hint { text: @tr("Two separate periods: you can for example clean up parked receipts after a week and keep the receipt history forever, or the other way round."); }
+                Field {
+                    label: @tr("Delete parked receipts (never paid) after");
+                    Select { label: parent.label; options: [@tr("Never delete automatically"), @tr("1 day"), @tr("3 days"), @tr("7 days"), @tr("14 days"), @tr("30 days"), @tr("90 days")]; index <=> State.keep-parked; }
+                }
+                Rectangle { height: 1px; background: Theme.border; }
+                Field {
+                    label: @tr("Delete receipt history (finished sales) after");
+                    Select { label: parent.label; options: [@tr("Never delete automatically (recommended for bookkeeping)"), @tr("30 days"), @tr("90 days"), @tr("180 days"), @tr("1 year"), @tr("2 years"), @tr("5 years")]; index <=> State.keep-sales; }
+                }
+                Hint { font-size: 13px; color: Theme.danger; text: @tr("Note: this permanently deletes old sales, also from your revenue and VAT reports. Dutch law requires you to keep your records for 7 years, so choose this period with care."); }
+                HorizontalLayout { alignment: start; Save { act: Act.save-retention; } }
+            }
+        }
+    }
+}
+
+component AdvancedTab inherits Scroll {
+    property <length> half: (self.inner-width - 20px) / 2;
+    HorizontalLayout {
+        spacing: 20px;
+        Column-box {
+            share: root.half;
+            Panel {
+                title: @tr("Backups");
+                Hint { text: @tr("A backup is made automatically when the app starts (the last 3 are kept)."); }
+                Row-of-buttons {
+                    Button { text: @tr("Back up now"); clicked => { Logic.act(Act.backup-now, 0); } }
+                    Button { text: @tr("Open backup folder"); clicked => { Logic.act(Act.open-backups, 0); } }
+                }
+                Table {
+                    lines: State.backups;
+                    empty: @tr("No backups yet");
+                    first: @tr("Restore");
+                    buttons-width: 104px;
+                    columns: [{ title: @tr("Created"), share: 1 }, { title: @tr("File size"), width: 84px, right: true }];
+                    open(i) => { Logic.act(Act.restore-backup, i); }
+                }
+            }
+            Panel {
+                title: @tr("Export and import");
+                Hint { text: @tr("Save all data (products, sales, customers, employees, settings, really everything) to one file, for example to move it to another device. Files from the old Kassasysteem app work too, and the other way round."); }
+                Row-of-buttons {
+                    Button { text: @tr("Export to file"); clicked => { Logic.act(Act.export-data, 0); } }
+                    Button { text: @tr("Import from file"); clicked => { Logic.act(Act.import-data, 0); } }
+                }
+            }
+            Panel {
+                title: @tr("Delete account");
+                Hint { text: @tr("Permanently deletes all data on this register: products, sales, customers, employees, settings and backups. You are first asked to save one last backup; after that the app starts empty, as if it was just installed."); }
+                Row-of-buttons { Button { text: @tr("Delete everything permanently"); kind: Kind.danger; clicked => { Logic.act(Act.wipe, 0); } } }
+            }
+        }
+        Column-box {
+            share: root.half;
+            Rectangle {
+                height: display.preferred-height;
+                display := Panel {
+                    width: parent.width;
+                    height: parent.height;
+                    title: @tr("Customer display");
+                    header-space: 60px;
+                    Hint { text: @tr("The small text display (2 lines) for the customer, connected to a serial COM port. Look in Device Manager under Ports (COM & LPT) to see which port it is."); }
+                    Field { label: @tr("COM port"); Select { label: parent.label; options: State.ports; index <=> State.port; } }
+                    Field { label: @tr("Baud rate"); Select { label: parent.label; options: ["2400", "4800", @tr("9600 (most common)"), "19200"]; index <=> State.baud; } }
+                    Row-of-buttons {
+                        Save { act: Act.save-display; }
+                        Button { text: @tr("Send test message"); clicked => { Logic.act(Act.test-display, 0); } }
+                    }
+                    if State.display-status != "": Status { text: State.display-status; bad: State.display-bad; }
+                }
+                IconButton { x: parent.width - 56px; y: 12px; size: 40px; filled: true; icon: Icons.refresh; label: @tr("Refresh port list"); clicked => { Logic.act(Act.refresh-ports, 0); } }
+            }
+            Panel {
+                title: @tr("Phone app");
+                Hint { text: @tr("Scan this QR code with your phone (on the same Wi-Fi network) to scan, view and add products. Everything is synchronised live with this computer."); }
+                HorizontalLayout {
+                    alignment: start;
+                    Rectangle {
+                        width: 190px;
+                        height: 190px;
+                        border-radius: 8px;
+                        border-width: 1px;
+                        border-color: Theme.border;
+                        background: white;
+                        Image { x: 5px; y: 5px; width: 180px; height: 180px; source: State.qr; image-rendering: pixelated; }
+                    }
+                }
+                Field { label: @tr("Address"); TextField { label: parent.label; read-only: true; text: State.phone-address; } }
+                Row-of-buttons { Button { text: @tr("New token (disconnects old phones)"); clicked => { Logic.act(Act.new-token, 0); } } }
+            }
+        }
+    }
+}
+
+export component SettingsPage inherits VerticalLayout {
+    Tabs {
+        titles: [@tr("General"), @tr("Receipt"), @tr("Staff"), @tr("Cash & Shifts"), @tr("Advanced")];
+        index <=> State.settings-tab;
+        chosen(i) => { Logic.act(Act.show-tab, i); }
+    }
+    if State.settings-tab == 0: GeneralTab { }
+    if State.settings-tab == 1: ReceiptTab { }
+    if State.settings-tab == 2: StaffTab { }
+    if State.settings-tab == 3: ShiftTab { }
+    if State.settings-tab == 4: AdvancedTab { }
+}
