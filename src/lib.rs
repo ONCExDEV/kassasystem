@@ -1,11 +1,13 @@
 pub mod app;
 pub mod calc;
 pub mod catalog;
+pub mod certificate;
 pub mod db;
 pub mod devices;
 pub mod format;
 pub mod i18n;
 pub mod labels;
+pub mod mdns;
 pub mod receipt;
 pub mod sales;
 pub mod server;

@@ -4,12 +4,12 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>KASSA Mobile</title>
-<link rel="manifest" href="manifest.json">
+<meta name="apple-mobile-web-app-title" content="KASSA">
 <link rel="icon" href="icon.svg">
-<link rel="apple-touch-icon" href="icon.svg">
+<link rel="apple-touch-icon" href="icon.png">
 <link rel="stylesheet" href="css/mobile.css">
 </head>
-<body>
+<body data-version="{version}" data-authority="{authority}">
 
 <div class="topbar">
   <h1>KASSA</h1>
@@ -21,29 +21,48 @@
     <section class="view" id="view-token-gate">
     <div class="card token-gate">
       <p>This phone is not paired yet.</p>
-      <p style="color:var(--text-muted); font-size:14px">On the register, go to <strong>Settings &rarr; Advanced &rarr; Mobile app</strong> and scan the QR code again.</p>
+      <p style="color:var(--text-muted); font-size:14px">On the register, go to <strong>Settings &rarr; Advanced &rarr; Phone app</strong> and scan the QR code again.</p>
     </div>
   </section>
 
     <section class="view" id="view-scan">
+    <button class="tip" id="tip" style="display:none"><span id="tip-text"></span><span>&rsaquo;</span></button>
     <div class="scan-frame" id="scan-frame">
       <video id="scan-video" autoplay muted playsinline></video>
-      <div class="scan-guide"></div>
+      <div class="scan-line"></div>
       <button class="torch-btn" id="btn-torch" style="display:none" title="Flashlight">&#128294;</button>
     </div>
     <div class="zoom-row" id="zoom-row" style="display:none">
-      <span class="zoom-icon">&minus;</span>
-      <input type="range" id="zoom-slider" min="1" max="1" step="0.1" value="1">
-      <span class="zoom-icon">+</span>
+      <button class="zoom-btn" id="zoom-out" title="Zoom out">&minus;</button>
+      <input type="range" id="zoom-slider" min="1" max="5" step="0.1" value="2" title="Zoom">
+      <button class="zoom-btn" id="zoom-in" title="Zoom in">+</button>
+      <span class="zoom-value" id="zoom-value"></span>
     </div>
+    <div class="status-msg" id="scan-status"></div>
+    <button class="btn-secondary btn-block" id="btn-camera-retry" style="display:none">Try again</button>
+
+    <div class="card scan-result" id="scan-result" style="display:none">
+      <div class="scan-result-top">
+        <div>
+          <div class="scan-result-name" id="result-name"></div>
+          <div class="scan-result-meta" id="result-meta"></div>
+        </div>
+        <div class="scan-result-price" id="result-price"></div>
+      </div>
+      <div class="scan-result-session" id="result-session"></div>
+      <div class="scan-result-buttons">
+        <button class="btn-secondary" id="btn-result-detail">Details</button>
+        <button class="btn-secondary" id="btn-result-edit">Edit</button>
+      </div>
+    </div>
+
     <div class="manual-row">
       <input type="text" id="manual-barcode" placeholder="Or type a barcode" inputmode="numeric">
       <button class="btn-secondary" id="btn-manual-lookup">Search</button>
     </div>
     <button class="btn-link" id="btn-new-product-direct">Add manually (without barcode)</button>
-    <div class="status-msg" id="scan-status"></div>
 
-        <div class="card session-bar">
+    <div class="card session-bar">
       <div class="session-info" id="session-info">No active session</div>
       <div class="session-name-row" id="session-name-row" style="display:none">
         <input type="text" id="session-name-input" placeholder="Name for this session">
@@ -55,6 +74,60 @@
         <button class="btn-secondary" id="btn-session-stop" style="display:none">Stop session</button>
       </div>
       <button class="btn-link" id="btn-session-browse">Find old sessions</button>
+    </div>
+    <button class="btn-link" id="btn-phone-setup">Stop the warnings and camera questions</button>
+  </section>
+
+    <section class="view" id="view-trust">
+    <div class="card guide">
+      <h2>Trust this register</h2>
+      <p>Do this once. After that your phone opens this page without a warning, at an address that always stays the same.</p>
+      <ol class="only-iphone">
+        <li>
+          <span>Tap the button below in Safari and choose Allow.</span>
+          <a class="btn-primary" href="/kassa.crt">Download certificate</a>
+        </li>
+        <li>Open the Settings app of your iPhone. At the top, tap Profile Downloaded and then Install.</li>
+        <li>
+          <span>In the Settings app go to General, About and, at the very bottom, Certificate Trust Settings. Switch on:</span>
+          <strong>{authority}</strong>
+        </li>
+        <li>
+          <span>Come back here and tap the button below.</span>
+          <button class="btn-primary btn-check-trust">Done, check it</button>
+        </li>
+      </ol>
+      <ol class="only-android">
+        <li>
+          <span>Tap the button below to save the certificate.</span>
+          <a class="btn-primary" href="/kassa.crt">Download certificate</a>
+        </li>
+        <li>Open the Settings app of your phone and search for: CA certificate. Choose Install and pick the file kassa.crt.</li>
+        <li>
+          <span>Come back here and tap the button below.</span>
+          <button class="btn-primary btn-check-trust">Done, check it</button>
+        </li>
+      </ol>
+      <div class="status-msg" id="trust-status"></div>
+      <p class="small">The certificate only works for addresses on a local network, never for websites on the internet. You can remove it again in the settings of your phone.</p>
+      <button class="btn-secondary btn-block btn-guide-later">Not now</button>
+    </div>
+  </section>
+
+    <section class="view" id="view-camera">
+    <div class="card guide">
+      <h2>This phone trusts the register</h2>
+      <p>No more warnings. One last thing, so that you are not asked for the camera again and again:</p>
+      <ol class="only-iphone">
+        <li>In Safari, tap the button to the left of the address, then the three dots, then Website Settings.</li>
+        <li>Set Camera to Allow.</li>
+        <li>For an icon on your home screen: tap Share and then Add to Home Screen. Switch off Open as Web App if you see it, otherwise the iPhone keeps asking for the camera.</li>
+      </ol>
+      <ol class="only-android">
+        <li>When asked for the camera, choose: While visiting the site.</li>
+        <li>For an icon on your home screen: open the menu of the browser and choose Add to Home screen.</li>
+      </ol>
+      <button class="btn-primary" id="btn-camera-done">Done</button>
     </div>
   </section>
 
@@ -142,8 +215,9 @@
 
 </main>
 
-<script src="js/vendor/zxing-browser.min.js"></script>
+<script src="js/vendor/zxing_reader.js"></script>
 <script src="js/i18n.js"></script>
+<script src="js/scanner.js"></script>
 <script src="js/mobile.js"></script>
 </body>
 </html>

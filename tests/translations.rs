@@ -66,3 +66,17 @@ fn every_text_is_translated() {
     assert!(count > 400, "only {count} texts found; is the search broken?");
     assert!(missing.is_empty(), "no Dutch for: {missing:#?}");
 }
+
+#[test]
+fn the_phone_page_is_translated() {
+    let read = |f: &str| std::fs::read_to_string(format!("mobile/{f}")).unwrap();
+    let dutch = read("js/i18n.js");
+    let script = read("js/mobile.js");
+    let mut count = 0;
+    for part in script.split(" t('").skip(1).chain(script.split("(t('").skip(1)) {
+        let text = part.split("')").next().unwrap();
+        count += 1;
+        assert!(dutch.contains(&format!("\"{text}\":")), "no Dutch for: {text}");
+    }
+    assert!(count > 25, "only {count} texts found; is the search broken?");
+}

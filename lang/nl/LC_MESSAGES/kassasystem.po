@@ -757,8 +757,8 @@ msgstr "Poortenlijst vernieuwen"
 msgid "Phone app"
 msgstr "Telefoon-app"
 
-msgid "Scan this QR code with your phone (on the same Wi-Fi network) to scan, view and add products. Everything is synchronised live with this computer."
-msgstr "Scan deze QR-code met je telefoon (op hetzelfde wifi-netwerk) om producten te scannen, bekijken en toevoegen. Alles wordt live gesynchroniseerd met deze computer."
+msgid "Scan this QR code with your phone (on the same Wi-Fi network) to scan, view and add products. Everything is synchronised live with this computer. The page itself shows how to get rid of the security warning."
+msgstr "Scan deze QR-code met je telefoon (op hetzelfde wifi-netwerk) om producten te scannen, bekijken en toevoegen. Alles wordt live gesynchroniseerd met deze computer. Op de pagina zelf staat hoe je van de beveiligingswaarschuwing afkomt."
 
 msgid "New token (disconnects old phones)"
 msgstr "Nieuwe token (koppelt oude telefoons los)"

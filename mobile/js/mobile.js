@@ -7,9 +7,6 @@ const mobileState = {
   suppliers: [],
   currentProduct: null, // product being shown or edited
   ws: null,
-  scanControls: null, // ZXing controls of the running scan
-  scanning: false,
-  torchOn: false,
   formCancelTarget: 'scan',
   session: null, // active/paused/stopped scan session ({id, name, status}) or null
   startingSession: false // name field is open, waiting for confirmation
@@ -18,13 +15,15 @@ const mobileState = {
 function showView(name) {
   document.querySelectorAll('.view').forEach(v => v.classList.remove('active'));
   document.getElementById('view-' + name).classList.add('active');
-  if (name === 'scan') startScanner(); else stopScanner();
+  if (name === 'scan') Scanner.show(); else Scanner.hide();
+  window.scrollTo(0, 0);
 }
 function loadToken() {
   const params = new URLSearchParams(window.location.search);
   const fromUrl = params.get('token');
   if (fromUrl) {
     localStorage.setItem('kassa_mobile_token', fromUrl);
+    if (params.get('session')) localStorage.setItem('kassa_mobile_session_id', params.get('session'));
     window.history.replaceState({}, '', window.location.pathname);
   }
   return localStorage.getItem('kassa_mobile_token');
@@ -41,7 +40,9 @@ async function api(path, options = {}) {
   });
   if (!res.ok) {
     const data = await res.json().catch(() => ({}));
-    throw new Error(data.error || (t('Server error') + ' (' + res.status + ')'));
+    const error = new Error(data.error || (t('Server error') + ' (' + res.status + ')'));
+    error.status = res.status;
+    throw error;
   }
   if (res.status === 204) return null;
   return res.json();
@@ -64,10 +65,16 @@ function connectWebSocket() {
     if (msg.type === 'products' && mobileState.currentProduct && msg.payload) {
       if (msg.payload.deletedId === mobileState.currentProduct.id) {
         mobileState.currentProduct = null;
-        showView('scan');
+        hideResult();
+        if (document.getElementById('view-detail').classList.contains('active')) showView('scan');
       } else if (msg.payload.id === mobileState.currentProduct.id) {
         mobileState.currentProduct = msg.payload;
         if (document.getElementById('view-detail').classList.contains('active')) renderDetail(msg.payload);
+        if (document.getElementById('scan-result').style.display !== 'none') {
+          const session = document.getElementById('result-session').textContent;
+          showResult(msg.payload);
+          document.getElementById('result-session').textContent = session;
+        }
       }
     }
   });
@@ -77,129 +84,113 @@ function setConnStatus(online) {
   document.getElementById('conn-dot').classList.toggle('online', online);
   document.getElementById('conn-label').textContent = online ? t('connected') : t('not connected');
 }
-let zxingReader = null;
-function getZxingReader() {
-  if (!zxingReader) {
-    const hints = new Map();
-    hints.set(2 /* DecodeHintType.POSSIBLE_FORMATS */, [
-      ZXingBrowser.BarcodeFormat.EAN_13,
-      ZXingBrowser.BarcodeFormat.EAN_8,
-      ZXingBrowser.BarcodeFormat.UPC_A,
-      ZXingBrowser.BarcodeFormat.UPC_E,
-      ZXingBrowser.BarcodeFormat.CODE_128
-    ]);
-    zxingReader = new ZXingBrowser.BrowserMultiFormatReader(hints);
-  }
-  return zxingReader;
-}
-
-async function startScanner() {
-  const statusEl = document.getElementById('scan-status');
-  statusEl.className = 'status-msg';
-
-  if (typeof ZXingBrowser === 'undefined') {
-    statusEl.textContent = t('The scanner could not be loaded, use the input field above.');
-    return;
-  }
-  if (mobileState.scanning) return;
-  if (!window.isSecureContext || !navigator.mediaDevices) {
-    statusEl.className = 'status-msg error';
-    statusEl.textContent = t('Camera not available: this connection is not secure (https). Open the page again with the QR code and accept the certificate warning.');
-    return;
-  }
-
-  try {
-    mobileState.scanning = true;
-    statusEl.textContent = t('Starting camera...');
-    const video = document.getElementById('scan-video');
-    const reader = getZxingReader();
-    const controls = await reader.decodeFromConstraints(
-      { video: { facingMode: 'environment' } },
-      video,
-      (result, err, ctrl) => {
-        if (result && mobileState.scanning) {
-          mobileState.scanning = false;
-          ctrl.stop();
-          mobileState.scanControls = null;
-          lookupBarcode(result.getText());
-        }
-      }
-    );
-    mobileState.scanControls = controls;
-    statusEl.textContent = '';
-    setupTorchButton(controls);
-    setupZoomSlider(controls);
-  } catch (err) {
-    mobileState.scanning = false;
-    statusEl.className = 'status-msg error';
-    statusEl.textContent = t('No camera access, use the input field above.') + ' (' + (err && err.name ? err.name : '?') + ')';
-  }
-}
-
-function stopScanner() {
-  mobileState.scanning = false;
-  if (mobileState.scanControls) {
-    mobileState.scanControls.stop();
-    mobileState.scanControls = null;
-  }
-  mobileState.torchOn = false;
-  document.getElementById('btn-torch').style.display = 'none';
-  document.getElementById('btn-torch').classList.remove('on');
-  document.getElementById('zoom-row').style.display = 'none';
-}
-function setupTorchButton(controls) {
-  const btn = document.getElementById('btn-torch');
-  if (typeof controls.switchTorch !== 'function') {
-    btn.style.display = 'none';
-    return;
-  }
-  btn.style.display = 'flex';
-  btn.onclick = async () => {
-    mobileState.torchOn = !mobileState.torchOn;
-    try {
-      await controls.switchTorch(mobileState.torchOn);
-      btn.classList.toggle('on', mobileState.torchOn);
-    } catch (err) {
-      mobileState.torchOn = false;
-    }
-  };
-}
-function setupZoomSlider(controls) {
-  const row = document.getElementById('zoom-row');
+function setupScanner() {
+  const status = document.getElementById('scan-status');
+  const retry = document.getElementById('btn-camera-retry');
+  const zoomRow = document.getElementById('zoom-row');
+  const torch = document.getElementById('btn-torch');
   const slider = document.getElementById('zoom-slider');
-  try {
-    const caps = controls.streamVideoCapabilitiesGet(() => true);
-    if (!caps || !caps.zoom) {
-      row.style.display = 'none';
-      return;
-    }
-    slider.min = caps.zoom.min;
-    slider.max = caps.zoom.max;
-    slider.step = caps.zoom.step || 0.1;
-    slider.value = caps.zoom.min;
-    row.style.display = 'flex';
-    slider.oninput = () => {
-      controls.streamVideoConstraintsApply({ advanced: [{ zoom: parseFloat(slider.value) }] }, () => true).catch(() => {});
-    };
-  } catch (err) {
-    row.style.display = 'none';
-  }
+
+  const showZoom = () => {
+    slider.value = Scanner.zoom;
+    document.getElementById('zoom-value').textContent = Scanner.zoom.toFixed(1).replace('.0', '').replace('.', ',') + '×';
+  };
+  const zoomTo = value => {
+    Scanner.setZoom(value);
+    localStorage.setItem('kassa_mobile_zoom', String(Scanner.zoom));
+    showZoom();
+  };
+
+  Scanner.zoom = parseFloat(localStorage.getItem('kassa_mobile_zoom')) || 2;
+  Scanner.onCode = code => { flashFrame(); Beep.play(); lookupBarcode(code); };
+  Scanner.onState = state => {
+    const ready = state === 'ready';
+    const busy = state === 'starting';
+    status.className = 'status-msg' + (ready || busy ? '' : ' error');
+    status.textContent = ready ? '' : busy ? t('Starting camera...')
+      : state === 'insecure' ? t('Camera not available: this connection is not secure (https). Open the page again with the QR code on the register.')
+      : state === 'NotAllowedError' ? t('The camera is not allowed. Allow it for this website in the settings of your browser, or type the barcode.')
+      : t('No camera access, type the barcode instead.') + ' (' + state + ')';
+    retry.style.display = ready || busy || state === 'insecure' ? 'none' : '';
+    zoomRow.style.display = ready ? 'flex' : 'none';
+    torch.style.display = ready && Scanner.canTorch() ? 'flex' : 'none';
+    torch.classList.remove('on');
+    if (ready) { slider.max = Scanner.maxZoom(); showZoom(); }
+  };
+
+  slider.addEventListener('input', () => zoomTo(parseFloat(slider.value)));
+  document.getElementById('zoom-out').addEventListener('click', () => zoomTo(Scanner.zoom - 0.5));
+  document.getElementById('zoom-in').addEventListener('click', () => zoomTo(Scanner.zoom + 0.5));
+  torch.addEventListener('click', async () => torch.classList.toggle('on', await Scanner.setTorch(!Scanner.torch)));
+  retry.addEventListener('click', () => Scanner.show());
 }
 
+function flashFrame() {
+  const frame = document.getElementById('scan-frame');
+  frame.classList.remove('hit');
+  void frame.offsetWidth; // restarts the animation
+  frame.classList.add('hit');
+}
+
+/** The same product can be stored with or without the leading zero of a UPC code. */
+function spellings(code) {
+  if (/^0\d{12}$/.test(code)) return [code, code.slice(1)];
+  if (/^\d{12}$/.test(code)) return [code, '0' + code];
+  return [code];
+}
+
+let lookupNumber = 0;
 async function lookupBarcode(code) {
+  const number = ++lookupNumber;
   const statusEl = document.getElementById('scan-status');
   statusEl.className = 'status-msg';
   statusEl.textContent = t('Searching for') + ' ' + code + '...';
   try {
-    const product = await api('/products/barcode/' + encodeURIComponent(code));
+    let product = null;
+    for (const spelling of spellings(code)) {
+      try {
+        product = await api('/products/barcode/' + encodeURIComponent(spelling));
+        break;
+      } catch (err) {
+        if (err.status !== 404) throw err;
+      }
+    }
+    if (number !== lookupNumber) return; // something else was scanned meanwhile
+    statusEl.textContent = '';
+    if (!product) {
+      hideResult();
+      openProductForm(null, code);
+      return;
+    }
     mobileState.currentProduct = product;
-    renderDetail(product);
-    showView('detail');
-    addToActiveSessionIfNeeded(product.id);
+    showResult(product);
+    await noteInSession(product.id);
   } catch (err) {
-    openProductForm(null, code);
+    if (number !== lookupNumber) return;
+    statusEl.className = 'status-msg error';
+    statusEl.textContent = t('The register cannot be reached. Is it switched on and is this phone on the same Wi-Fi?');
   }
 }
+
+function euro(amount) { return '€' + Number(amount).toFixed(2).replace('.', ','); }
+
+/** A found product appears below the camera, so you can go on scanning. */
+function showResult(p) {
+  document.getElementById('result-name').textContent = p.name;
+  document.getElementById('result-price').textContent = euro(p.price);
+  document.getElementById('result-meta').textContent = [p.barcode, p.track_stock ? t('Stock') + ': ' + p.stock : ''].filter(Boolean).join(' · ');
+  document.getElementById('result-session').textContent = '';
+  document.getElementById('scan-result').style.display = '';
+}
+function hideResult() { document.getElementById('scan-result').style.display = 'none'; }
+
+async function noteInSession(productId) {
+  const added = await addToActiveSessionIfNeeded(productId);
+  if (added && mobileState.currentProduct && mobileState.currentProduct.id === productId) {
+    document.getElementById('result-session').textContent = '✓ ' + t('Added to session') + ' ' + mobileState.session.name;
+  }
+}
+
 function loadStoredSessionId() {
   const raw = localStorage.getItem('kassa_mobile_session_id');
   return raw ? parseInt(raw, 10) : null;
@@ -299,11 +290,13 @@ async function stopSession() {
   renderSessionUI();
 }
 async function addToActiveSessionIfNeeded(productId) {
-  if (!mobileState.session || mobileState.session.status !== 'active') return;
+  if (!mobileState.session || mobileState.session.status !== 'active') return false;
   try {
     await api('/scan-sessions/' + mobileState.session.id + '/products', { method: 'POST', body: { product_id: productId } });
+    return true;
   } catch (err) {
     console.error('Could not link product to session:', err);
+    return false;
   }
 }
 let allSessionsCache = [];
@@ -381,7 +374,7 @@ async function deleteSessionWithConfirm(id) {
 }
 function renderDetail(p) {
   document.getElementById('detail-name').textContent = p.name;
-  document.getElementById('detail-price').textContent = '€' + Number(p.price).toFixed(2).replace('.', ',');
+  document.getElementById('detail-price').textContent = euro(p.price);
   document.getElementById('detail-barcode').textContent = p.barcode || '-';
   const cat = mobileState.categories.find(c => c.id === p.category_id);
   document.getElementById('detail-category').textContent = cat ? cat.name : t('No category');
@@ -419,7 +412,7 @@ function generateEAN13() {
 }
 
 function openProductForm(product, prefillBarcode) {
-  mobileState.formCancelTarget = product ? 'detail' : 'scan';
+  mobileState.formCancelTarget = document.getElementById('view-detail').classList.contains('active') ? 'detail' : 'scan';
   document.getElementById('form-title').textContent = product ? t('Edit product') : t('New product');
   document.getElementById('product-id').value = product ? product.id : '';
   document.getElementById('product-name').value = product ? product.name : '';
@@ -458,8 +451,9 @@ async function saveProductForm() {
     const saved = id ? await api('/products/' + id, { method: 'PUT', body: payload }) : await api('/products', { method: 'POST', body: payload });
     mobileState.currentProduct = saved;
     renderDetail(saved);
-    showView('detail');
-    addToActiveSessionIfNeeded(saved.id);
+    showResult(saved);
+    showView(mobileState.formCancelTarget);
+    await noteInSession(saved.id);
   } catch (err) {
     statusEl.className = 'status-msg error';
     statusEl.textContent = err.message;
@@ -468,8 +462,21 @@ async function saveProductForm() {
 function initEvents() {
   document.getElementById('btn-manual-lookup').addEventListener('click', () => {
     const code = document.getElementById('manual-barcode').value.trim();
-    if (code) lookupBarcode(code);
+    if (!code) return;
+    document.getElementById('manual-barcode').value = '';
+    document.getElementById('manual-barcode').blur(); // puts the keyboard away
+    lookupBarcode(code);
   });
+  document.getElementById('manual-barcode').addEventListener('keydown', e => {
+    if (e.key === 'Enter') document.getElementById('btn-manual-lookup').click();
+  });
+  document.getElementById('btn-result-detail').addEventListener('click', () => { renderDetail(mobileState.currentProduct); showView('detail'); });
+  document.getElementById('btn-result-edit').addEventListener('click', () => openProductForm(mobileState.currentProduct));
+  document.getElementById('btn-phone-setup').addEventListener('click', openGuide);
+  document.getElementById('tip').addEventListener('click', openGuide);
+  document.querySelectorAll('.btn-check-trust').forEach(b => b.addEventListener('click', checkTrust));
+  document.querySelectorAll('.btn-guide-later').forEach(b => b.addEventListener('click', () => { remember('trust'); showView('scan'); }));
+  document.getElementById('btn-camera-done').addEventListener('click', () => { remember('camera'); showView('scan'); });
   document.getElementById('btn-new-product-direct').addEventListener('click', () => openProductForm(null, ''));
   document.getElementById('btn-edit-product').addEventListener('click', () => openProductForm(mobileState.currentProduct));
   document.getElementById('btn-back-to-scan').addEventListener('click', () => showView('scan'));
@@ -496,26 +503,90 @@ function initEvents() {
   document.getElementById('sessions-search').addEventListener('input', renderSessionsList);
 }
 
+// The register has a fixed address, kassa.local. A phone can only use it after
+// its certificate has been installed, so the first visit is by number.
+const FIXED_HOST = 'kassa.local';
+const onFixedHost = () => location.hostname === FIXED_HOST;
+
+/** Goes to the fixed address when this phone trusts it and it is this register. */
+async function moveToFixedHost() {
+  if (onFixedHost()) return false;
+  const base = 'https://' + FIXED_HOST + ':' + location.port;
+  const stop = new AbortController();
+  const timer = setTimeout(() => stop.abort(), 5000);
+  try {
+    const answer = await (await fetch(base + '/hello', { signal: stop.signal, cache: 'no-store' })).json();
+    if (answer.name !== document.body.dataset.authority) return false;
+    const session = localStorage.getItem('kassa_mobile_session_id');
+    location.replace(base + '/?token=' + encodeURIComponent(mobileState.token) + (session ? '&session=' + session : ''));
+    return true;
+  } catch (err) {
+    return false;
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+async function checkTrust() {
+  const status = document.getElementById('trust-status');
+  status.className = 'status-msg';
+  status.textContent = t('Checking...');
+  if (await moveToFixedHost()) return;
+  status.className = 'status-msg error';
+  status.textContent = t('Not yet. Check the steps and make sure this phone is on the same Wi-Fi as the register.');
+}
+
+function openGuide() { showView(onFixedHost() ? 'camera' : 'trust'); }
+
+function remember(what) {
+  localStorage.setItem('kassa_mobile_done_' + what, '1');
+  showTip();
+}
+function showTip() {
+  const what = onFixedHost() ? 'camera' : 'trust';
+  document.getElementById('tip').style.display = localStorage.getItem('kassa_mobile_done_' + what) ? 'none' : '';
+  document.getElementById('tip-text').textContent = what === 'trust'
+    ? t('Tired of the warning? Let your phone trust the register.')
+    : t('Tired of the camera question? Allow it for good.');
+}
+
+/** Includes the pairing, so that an icon on the home screen works by itself. */
+function addManifest() {
+  const link = document.createElement('link');
+  link.rel = 'manifest';
+  link.href = 'manifest.json?token=' + encodeURIComponent(mobileState.token);
+  document.head.appendChild(link);
+}
+
 async function init() {
+  document.body.classList.add(/Android/i.test(navigator.userAgent) ? 'android' : 'iphone');
   mobileState.token = loadToken();
   initEvents();
+  setupScanner();
 
   if (!mobileState.token) {
     showView('token-gate');
     return;
   }
+  addManifest();
+  showTip();
 
   try {
     mobileState.categories = await api('/categories');
     mobileState.suppliers = await api('/suppliers');
-    populateCategorySelect();
-    populateSupplierSelect();
-    connectWebSocket();
-    await refreshCurrentSession();
-    showView('scan');
   } catch (err) {
-    showView('token-gate');
+    if (err.status === 401) { showView('token-gate'); return; }
+    setConnStatus(false);
+    setTimeout(() => location.reload(), 4000); // the register may still be starting
+    return;
   }
+  populateCategorySelect();
+  populateSupplierSelect();
+  // Before the camera starts, so that permission is asked for one address only.
+  if (await moveToFixedHost()) return;
+  connectWebSocket();
+  await refreshCurrentSession();
+  showView('scan');
 }
 
 document.addEventListener('DOMContentLoaded', () => { translatePage(); init(); });

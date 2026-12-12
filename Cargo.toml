@@ -28,6 +28,7 @@ getrandom = "0.3"
 raw-window-handle = "0.6"
 sha2 = "0.10"
 if-addrs = "0.14"
+socket2 = "0.6"
 # phone server
 axum = { version = "0.8", default-features = false, features = ["http1", "json", "tokio", "ws", "query"] }
 axum-server = { version = "0.9", default-features = false, features = ["tls-rustls-no-provider"] }

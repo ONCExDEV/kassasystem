@@ -1,9 +1,9 @@
 //! Local network server for the phone app: serves the web page and a small
 //! REST/WebSocket API on top of the same data layer as the interface.
 //!
-//! Phones only allow camera access over https, hence the self-signed
-//! certificate. It is kept, so a phone has to accept it only once.
+//! Phones only allow camera access over https; see `certificate.rs`.
 use crate::catalog::Product;
+use crate::certificate::Authority;
 use crate::db::{e2s, Db, Res, SharedDb};
 use crate::i18n::{language, tr};
 use axum::extract::ws::{Message, WebSocket, WebSocketUpgrade};
@@ -49,6 +49,7 @@ impl Hub {
 struct App {
     db: SharedDb,
     hub: Hub,
+    authority: Arc<Authority>,
 }
 
 struct ApiError(StatusCode, String);
@@ -71,32 +72,15 @@ fn out(v: impl serde::Serialize) -> Api {
     Ok(Json(serde_json::to_value(v).map_err(e2s)?))
 }
 
-fn certificate(dir: &std::path::Path) -> Res<(Vec<u8>, Vec<u8>)> {
-    let (cert, key) = (dir.join("cert.pem"), dir.join("key.pem"));
-    if let (Ok(c), Ok(k)) = (std::fs::read(&cert), std::fs::read(&key)) {
-        return Ok((c, k));
-    }
-    let pair = rcgen::KeyPair::generate().map_err(e2s)?;
-    let mut params = rcgen::CertificateParams::new(vec!["kassasysteem.local".into()]).map_err(e2s)?;
-    params.distinguished_name.push(rcgen::DnType::CommonName, "kassasysteem.local");
-    let now = chrono::Utc::now();
-    let day = |d: chrono::DateTime<chrono::Utc>| {
-        use chrono::Datelike;
-        rcgen::date_time_ymd(d.year(), d.month() as u8, d.day() as u8)
-    };
-    params.not_before = day(now - chrono::Duration::days(1));
-    params.not_after = day(now + chrono::Duration::days(3650));
-    let c = params.self_signed(&pair).map_err(e2s)?;
-    std::fs::create_dir_all(dir).map_err(e2s)?;
-    std::fs::write(&cert, c.pem()).map_err(e2s)?;
-    std::fs::write(&key, pair.serialize_pem()).map_err(e2s)?;
-    Ok((c.pem().into_bytes(), pair.serialize_pem().into_bytes()))
-}
-
 /// Starts in the background and returns the port.
 pub fn start(db: SharedDb, hub: Hub) -> Res<u16> {
     let dir = db.lock().dir.join("mobile-cert");
-    let (cert, key) = certificate(&dir)?;
+    let authority = Arc::new(Authority::load(&dir)?);
+    for old in ["cert.pem", "key.pem"] {
+        let _ = std::fs::remove_file(dir.join(old)); // from before version 1.0.2
+    }
+    let mut known = addresses();
+    let (cert, key) = authority.issue(&known)?;
     #[allow(deprecated)] // only a notice about post-quantum keys; ring still runs on Windows 7
     let _ = rustls::crypto::ring::default_provider().install_default();
     let listener = (DEFAULT_PORT..=DEFAULT_PORT + 10)
@@ -104,7 +88,7 @@ pub fn start(db: SharedDb, hub: Hub) -> Res<u16> {
         .ok_or("no free port")?;
     let port = listener.local_addr().map_err(e2s)?.port();
     listener.set_nonblocking(true).map_err(e2s)?;
-    let app = router(App { db, hub });
+    let app = router(App { db, hub, authority: authority.clone() });
     std::thread::Builder::new()
         .name("phone-server".into())
         .spawn(move || {
@@ -112,6 +96,22 @@ pub fn start(db: SharedDb, hub: Hub) -> Res<u16> {
             rt.block_on(async move {
                 let r = async {
                     let tls = axum_server::tls_rustls::RustlsConfig::from_pem(cert, key).await.map_err(e2s)?;
+                    let live = tls.clone();
+                    tokio::spawn(async move {
+                        let mut made = std::time::Instant::now();
+                        loop {
+                            tokio::time::sleep(std::time::Duration::from_secs(20)).await;
+                            let now = addresses();
+                            if now == known && made.elapsed().as_secs() < 30 * 24 * 3600 {
+                                continue;
+                            }
+                            if let Ok((cert, key)) = authority.issue(&now) {
+                                if live.reload_from_pem(cert, key).await.is_ok() {
+                                    (known, made) = (now, std::time::Instant::now());
+                                }
+                            }
+                        }
+                    });
                     axum_server::from_tcp_rustls(listener, tls)
                         .map_err(e2s)?
                         .serve(app.into_make_service_with_connect_info::<SocketAddr>())
@@ -125,7 +125,23 @@ pub fn start(db: SharedDb, hub: Hub) -> Res<u16> {
             });
         })
         .map_err(e2s)?;
+    crate::mdns::start();
     Ok(port)
+}
+
+/// Every IPv4 address of this computer, in a fixed order.
+pub fn addresses() -> Vec<Ipv4Addr> {
+    let mut list: Vec<Ipv4Addr> = if_addrs::get_if_addrs()
+        .into_iter()
+        .flatten()
+        .filter_map(|i| match i.ip() {
+            IpAddr::V4(ip) if !ip.is_loopback() => Some(ip),
+            _ => None,
+        })
+        .collect();
+    list.sort();
+    list.dedup();
+    list
 }
 
 /// Address on which phones on the same network can reach this computer.
@@ -145,7 +161,8 @@ pub fn local_ip() -> IpAddr {
 
 macro_rules! file {
     ($kind:expr, $path:expr) => {
-        get(|| async { ([(header::CONTENT_TYPE, $kind)], include_bytes!(concat!("../mobile/", $path)).as_slice()) })
+        // Always ask again, or a phone keeps the old page after an update.
+        get(|| async { ([(header::CONTENT_TYPE, $kind), (header::CACHE_CONTROL, "no-cache")], include_bytes!(concat!("../mobile/", $path)).as_slice()) })
     };
 }
 
@@ -168,12 +185,57 @@ fn router(app: App) -> Router {
         .route("/index.html", get(index))
         .route("/css/mobile.css", file!("text/css", "css/mobile.css"))
         .route("/js/mobile.js", file!("text/javascript", "js/mobile.js"))
+        .route("/js/scanner.js", file!("text/javascript", "js/scanner.js"))
         .route("/js/i18n.js", file!("text/javascript", "js/i18n.js"))
-        .route("/js/vendor/zxing-browser.min.js", file!("text/javascript", "js/vendor/zxing-browser.min.js"))
-        .route("/manifest.json", file!("application/json", "manifest.json"))
+        .route("/js/vendor/zxing_reader.js", file!("text/javascript", "js/vendor/zxing_reader.js"))
+        .route("/js/vendor/zxing_reader.wasm", get(scanner))
+        .route("/manifest.json", get(manifest))
         .route("/icon.svg", file!("image/svg+xml", "icon.svg"))
+        .route("/icon.png", file!("image/png", "icon.png"))
+        .route("/kassa.crt", get(authority_file))
+        .route("/hello", get(hello))
         .nest("/api", api)
         .with_state(app)
+}
+
+/// Nearly 1 MB, so phones keep it; the page asks for it with the version added.
+async fn scanner() -> impl IntoResponse {
+    let keep = "public, max-age=31536000, immutable";
+    ([(header::CONTENT_TYPE, "application/wasm"), (header::CACHE_CONTROL, keep)], include_bytes!("../mobile/js/vendor/zxing_reader.wasm").as_slice())
+}
+
+/// An icon on the home screen opens with the pairing included, because some
+/// phones give it a storage of its own.
+async fn manifest(Query(q): Query<HashMap<String, String>>) -> Json<Value> {
+    let token = q.get("token").filter(|t| t.chars().all(|c| c.is_ascii_alphanumeric())).cloned().unwrap_or_default();
+    Json(json!({
+        "name": "KASSA",
+        "short_name": "KASSA",
+        "start_url": if token.is_empty() { "/".to_string() } else { format!("/?token={token}") },
+        // In the browser itself: there the phone remembers the camera permission.
+        "display": "browser",
+        "background_color": "#f5f6f9",
+        "theme_color": "#3763f4",
+        "icons": [
+            { "src": "icon.svg", "sizes": "any", "type": "image/svg+xml" },
+            { "src": "icon.png", "sizes": "256x256", "type": "image/png" }
+        ]
+    }))
+}
+
+/// What a phone installs to trust this register.
+async fn authority_file(State(a): State<App>) -> impl IntoResponse {
+    let headers = [
+        (header::CONTENT_TYPE, "application/x-x509-ca-cert"),
+        (header::CACHE_CONTROL, "no-store"),
+    ];
+    (headers, a.authority.der.clone())
+}
+
+/// Lets the page find out whether kassa.local is this same register.
+async fn hello(State(a): State<App>) -> impl IntoResponse {
+    let headers = [(header::ACCESS_CONTROL_ALLOW_ORIGIN, "*"), (header::CACHE_CONTROL, "no-store")];
+    (headers, Json(json!({ "name": a.authority.name() })))
 }
 
 async fn auth(State(a): State<App>, req: Request, next: Next) -> Response {
@@ -200,7 +262,9 @@ async fn index(
             ws.on_upgrade(move |s| live(s, a, token))
         }
         Err(_) => {
-            let page = include_str!("../mobile/index.html").replace("<html lang=\"en\">", &format!("<html lang=\"{}\">", language()));
+            let page = include_str!("../mobile/index.html").replace("<html lang=\"en\">", &format!("<html lang=\"{}\">", language()))
+                .replace("{version}", crate::update::VERSION)
+                .replace("{authority}", &a.authority.name());
             ([(header::CACHE_CONTROL, "no-cache")], Html(page)).into_response()
         }
     }

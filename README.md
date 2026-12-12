@@ -51,6 +51,20 @@ also works the other way round. The old app and its data are never changed.
 - Automatic backups; export and import of everything in one file
 - Five colour themes
 
+## The phone page
+
+Scan the QR code at Settings > Advanced with a phone on the same Wi-Fi. The
+first time, the phone warns that it does not know the register: phones only
+allow the camera over https, and no official authority hands out certificates
+for a computer in a shop. Continue once, then tap the green bar on the page. It
+explains in a few steps how to let the phone trust this register. From then on
+the page opens without a warning at `https://kassa.local:3939`, also when the
+router gives the computer another address.
+
+Every register makes its own certificate authority. It is limited to `.local`
+names and private network addresses, so it cannot be used to imitate real
+websites. Its key stays in `%APPDATA%\KassaSystem\mobile-cert`.
+
 ## Your data
 
 Everything is in `%APPDATA%\KassaSystem`, on your own computer: `kassa.db`
@@ -101,4 +115,6 @@ Changes to documentation alone do not make a release.
 ## Third-party parts
 
 The interface is made with [Slint](https://slint.dev) (royalty-free licence).
-The phone page uses [ZXing for JS](https://github.com/zxing-js/browser) (MIT).
+The phone page reads barcodes with
+[zxing-wasm](https://github.com/Sec-ant/zxing-wasm) (MIT), which contains
+[zxing-cpp](https://github.com/zxing-cpp/zxing-cpp) (Apache 2.0).
