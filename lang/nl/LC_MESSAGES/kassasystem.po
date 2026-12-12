@@ -1416,3 +1416,6 @@ msgstr "Grootte"
 
 msgid "Return"
 msgstr "Retour"
+
+msgid "Updated to version {0}"
+msgstr "Bijgewerkt naar versie {0}"

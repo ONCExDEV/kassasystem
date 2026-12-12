@@ -27,7 +27,12 @@ impl App {
         if !headless {
             let intro = Timer::default();
             intro.start(TimerMode::SingleShot, Duration::from_millis(1500), || {
-                with(|a| a.set(|s| s.set_intro(false)));
+                with(|a| {
+                    a.set(|s| s.set_intro(false));
+                    if std::env::args().any(|x| x == "--after-update") {
+                        a.toast(trf("Updated to version {0}", &[crate::update::VERSION]));
+                    }
+                });
             });
             self.timers.push(intro);
             match crate::server::start(self.db.clone(), self.hub.clone()) {
