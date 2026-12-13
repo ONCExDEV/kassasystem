@@ -9,7 +9,7 @@ import { ManagePage, CustomersPage, ReportsPage, SettingsPage } from "pages.slin
 import {
     PayDialog, AmountDialog, DiscountDialog, ParkDialog, ParkedDialog, RefundDialog, HistoryDialog, ReceiptDialog,
     PrintAskDialog, CategoryDialog, ProductDialog, StockDialog, LabelsDialog, SupplierDialog, QuickDialog,
-    CustomerDialog, PinDialog, ShiftCloseDialog, UserDialog, PreferencesDialog,
+    CustomerDialog, PinDialog, ShiftCloseDialog, UserDialog, PreferencesDialog, QuantityDialog,
 } from "dialogs.slint";
 
 export { Theme, Logic, State, Form }
@@ -357,6 +357,7 @@ export component App inherits Window {
         if State.modal == Modal.pin: PinDialog { }
         if State.modal == Modal.shift-close: ShiftCloseDialog { }
         if State.modal == Modal.user: UserDialog { }
+        if State.modal == Modal.quantity: QuantityDialog { }
         if State.modal == Modal.preferences: PreferencesDialog { }
 
         if State.stage == Stage.setup: SetupScreen { }

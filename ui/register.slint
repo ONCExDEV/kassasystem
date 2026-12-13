@@ -125,6 +125,18 @@ component Cart inherits Rectangle {
                 x: list.width - 16px - 36px - 70px - 12px - self.width;
                 width: 108px;
                 IconButton { x: 0px; y: (parent.height - self.height) / 2; filled: true; size: 38px; icon: Icons.minus; label: @tr("One less") + " " + line.name; clicked => { Logic.act(Act.cart-less, i); } }
+                Rectangle {
+                    x: 39px;
+                    y: (parent.height - self.height) / 2;
+                    width: 30px;
+                    height: 38px;
+                    border-radius: 6px;
+                    background: many.has-hover ? Theme.accent-soft : transparent;
+                    accessible-role: button;
+                    accessible-label: @tr("Number of products") + " " + line.name;
+                    accessible-action-default => { many.clicked(); }
+                    many := TouchArea { mouse-cursor: pointer; clicked => { Logic.act(Act.open-quantity, i); } }
+                }
                 Text {
                     x: 38px;
                     width: 32px;
@@ -275,9 +287,21 @@ export component RegisterPage inherits HorizontalLayout {
                 padding: 16px;
                 padding-top: 10px;
                 padding-bottom: 8px;
+                spacing: 8px;
                 scan := TextField {
                     placeholder: @tr("Scan barcode or type code + Enter");
+                    // The * of the number pad on a keyboard does the same as the button.
+                    edited(t) => { if (t == "*") { self.text = ""; Logic.act(Act.open-quantity, -1); } }
                     accepted(t) => { self.text = ""; Logic.say(Act.scan, 0, t); }
+                }
+                Button {
+                    height: 42px;
+                    pad: 10px;
+                    text: "× " + @tr("Quantity");
+                    accessible-label: @tr("Number of products");
+                    kind: Kind.primary;
+                    enabled: State.cart.length > 0;
+                    clicked => { Logic.act(Act.open-quantity, -1); }
                 }
             }
             Cart { vertical-stretch: 1; min-height: 80px; }

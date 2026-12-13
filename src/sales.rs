@@ -615,8 +615,8 @@ impl Db {
         if n == 0 {
             Err(tr("The administrator cannot be deleted"))
         } else {
-            let own = [format!("user_{id}_theme"), format!("user_{id}_cursor")];
-            self.conn().execute("DELETE FROM settings WHERE key IN (?, ?)", own).map_err(e2s)?;
+            let own = ["theme", "cursor", "no_pin"].map(|k| format!("user_{id}_{k}"));
+            self.conn().execute("DELETE FROM settings WHERE key IN (?, ?, ?)", own).map_err(e2s)?;
             Ok(())
         }
     }

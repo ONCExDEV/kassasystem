@@ -127,6 +127,36 @@ fn register(t: &mut T) {
     t.click("Remove Chocolate bar");
     assert_eq!(cart(t), ["2 Cola 330 ml €3,00"]);
 
+    // Many of the same: the × button is about what was touched last.
+    t.click("Energy drink");
+    t.click("Number of products");
+    assert_eq!((modal(t), s(t, |s| s.get_amount_title().to_string())), (Modal::Quantity, "Energy drink".into()));
+    t.typing("50");
+    t.shot("quantity");
+    t.key(Key::Return);
+    assert_eq!(cart(t)[1], "50 Energy drink €92,50");
+    t.typing("*"); // the same with the number pad of a keyboard
+    assert_eq!(modal(t), Modal::Quantity);
+    t.key(Key::Return); // nothing typed, nothing changed
+    assert_eq!(cart(t)[1], "50 Energy drink €92,50");
+    t.click("Number of products Cola 330 ml");
+    t.click("1");
+    t.click("2");
+    t.click("Apply");
+    assert_eq!(cart(t)[0], "12 Cola 330 ml €18,00");
+    t.click("Number of products Cola 330 ml");
+    t.typing(&code); // scanning while the dialog is open
+    t.key(Key::Return);
+    assert_eq!(toast(t), "Enter a number from 1 to 9999");
+    t.typing("2");
+    t.key(Key::Return);
+    t.typing(&code); // and scanning goes on right after
+    t.key(Key::Return);
+    assert_eq!(cart(t)[0], "3 Cola 330 ml €4,50");
+    t.click("One less Cola 330 ml");
+    t.click("Remove Energy drink");
+    assert_eq!(cart(t), ["2 Cola 330 ml €3,00"]);
+
     // Sold out: nothing happens.
     t.click("Tomatoes 500 g");
     assert_eq!(cart(t).len(), 1);
@@ -547,12 +577,41 @@ fn settings(t: &mut T, dir: &Path) {
     assert!(s(t, |s| s.get_skip_login() && !s.get_no_login()) && t.has("Log out"));
     t.shot("skip-login-not-yet");
     t.click("Skip logging in");
+    // Somebody without a PIN, until the administrator changes that.
+    t.click("+ New employee");
+    t.typing("Liam");
+    t.click("Log in without a PIN");
+    assert!(!t.has("PIN"));
+    t.shot("employee-without-pin");
+    t.click("Save");
+    t.click("Log out");
+    t.click("Log out without closing");
+    t.click("Liam");
+    assert_eq!((stage(t), s(t, |s| s.get_admin())), (Stage::Main, false));
+    t.click("Log out");
+    t.click("Log out without closing");
+    login(t, "Administrator", "1234");
+    page(t, "Settings");
+    t.click("Staff");
+    t.click("Edit Liam");
+    t.click("Log in without a PIN");
+    t.click("Save");
+    assert_eq!(toast(t), "Enter a PIN"); // there never was one
+    t.fill("PIN", "112233");
+    t.click("Save");
+    t.click("Edit Liam");
+    t.click("Delete");
+    t.click("Delete");
     t.click("Edit Administrator");
-    assert!(!t.has("Delete"));
+    assert!(!t.has("Delete") && !t.has("Log in without a PIN"));
     t.shot("administrator");
     escape(t);
 
     t.click("Cash & Shifts");
+    t.click("Ask for the starting cash when opening");
+    t.shot("settings-shifts");
+    assert_eq!(t.db(|d| d.settings()["ask_opening_cash"].clone()), "0");
+    t.click("Ask for the starting cash when opening");
     t.click("Print X report (interim)");
     assert!(printed()[0].contains("X REPORT"));
     t.choose("Delete parked receipts (never paid) after", "7 days");
@@ -697,6 +756,8 @@ fn gallery(t: &mut T, language: &str, w: u32, h: u32, theme: i32) {
     t.typing("250");
     t.key(Key::Return);
     t.shot("register");
+    c(t, "Number of products");
+    dialog(t, "quantity");
     c(t, "Pay");
     dialog(t, "pay");
     c(t, "Park");
@@ -833,12 +894,14 @@ fn wipe_and_setup(t: &mut T, dir: &Path) {
     // Alone on this register: no login at all, until somebody else gets an account.
     page(t, "Settings");
     t.click("Staff");
+    t.click("Cash & Shifts");
+    t.click("Ask for the starting cash when opening");
+    t.click("Staff");
     t.click("Skip logging in");
     assert!(!t.has("Log out"));
     t.shot("skip-login");
     app::with(|a| a.act(ui::Act::LogOutAnyway, 0));
-    assert_eq!(stage(t), Stage::Shift);
-    escape(t);
+    // Neither a login nor the starting cash: straight to the register.
     assert_eq!((stage(t), s(t, |s| s.get_admin())), (Stage::Main, true));
     page(t, "Settings");
     t.click("Staff");

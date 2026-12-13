@@ -5,6 +5,7 @@ const mobileState = {
   token: null,
   categories: [],
   suppliers: [],
+  fields: {}, // parts of a product that are switched off are false
   currentProduct: null, // product being shown or edited
   ws: null,
   formCancelTarget: 'scan',
@@ -60,6 +61,7 @@ function connectWebSocket() {
     const msg = JSON.parse(event.data);
     if (msg.type === 'categories') mobileState.categories = await api('/categories');
     if (msg.type === 'suppliers') mobileState.suppliers = await api('/suppliers');
+    if (msg.type === 'fields') await loadFields();
     populateCategorySelect();
     populateSupplierSelect();
     if (msg.type === 'products' && mobileState.currentProduct && msg.payload) {
@@ -77,6 +79,14 @@ function connectWebSocket() {
         }
       }
     }
+  });
+}
+
+/** Hidden fields keep their value, so saving does not change them. */
+async function loadFields() {
+  mobileState.fields = await api('/fields');
+  document.querySelectorAll('[data-field]').forEach(el => {
+    el.classList.toggle('off', mobileState.fields[el.dataset.field] === false);
   });
 }
 
@@ -178,7 +188,7 @@ function euro(amount) { return '€' + Number(amount).toFixed(2).replace('.', ',
 function showResult(p) {
   document.getElementById('result-name').textContent = p.name;
   document.getElementById('result-price').textContent = euro(p.price);
-  document.getElementById('result-meta').textContent = [p.barcode, p.track_stock ? t('Stock') + ': ' + p.stock : ''].filter(Boolean).join(' · ');
+  document.getElementById('result-meta').textContent = [p.barcode, p.track_stock && mobileState.fields.stock !== false ? t('Stock') + ': ' + p.stock : ''].filter(Boolean).join(' · ');
   document.getElementById('result-session').textContent = '';
   document.getElementById('scan-result').style.display = '';
 }
@@ -574,6 +584,7 @@ async function init() {
   try {
     mobileState.categories = await api('/categories');
     mobileState.suppliers = await api('/suppliers');
+    await loadFields();
   } catch (err) {
     if (err.status === 401) { showView('token-gate'); return; }
     setConnStatus(false);

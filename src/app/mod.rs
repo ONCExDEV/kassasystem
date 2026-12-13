@@ -81,6 +81,8 @@ pub struct App {
     cards: Vec<register::CardKind>,
     pub cart: Vec<CartItem>,
     discount: i64,
+    /// The cart line that was touched last; the × button is about this one.
+    line: usize,
     entered: i64,
     quick_sale: (String, f64),
     payment: Payment,
@@ -358,6 +360,7 @@ impl App {
                 self.refocus();
                 Ok(())
             }
+            Act::OpenQuantity => self.open_quantity(id),
             Act::OpenPay => self.open_pay(),
             Act::PayMethod => {
                 self.payment.select(if id == 1 { PayMethod::Card } else { PayMethod::Cash });
@@ -431,6 +434,8 @@ impl App {
             Act::SetCursor => self.set_cursor(id as i32),
             Act::SaveSkipLogin => self.save_skip_login(),
             Act::SaveCustomersSetting => self.save_customers_setting(),
+            Act::SaveOpeningCash => self.save_opening_cash(),
+            Act::SavePhoneFields => self.save_phone_fields(),
             Act::SetTheme => self.set_theme(id as usize),
             Act::SetLanguage => self.set_language(id),
             Act::SaveLicense => self.save_license(),
@@ -503,6 +508,7 @@ impl App {
             Modal::Pin => self.confirm_pin(),
             Modal::ShiftClose => self.close_shift(),
             Modal::User => self.save_user(),
+            Modal::Quantity => self.confirm_quantity(),
             Modal::Preferences => {
                 self.close_modal();
                 Ok(())
@@ -568,6 +574,10 @@ impl App {
             Modal::Amount => {
                 self.entered = press(self.entered, key);
                 self.set(|s| s.set_amount(text(crate::format::amount(crate::calc::euros(self.entered)))));
+            }
+            Modal::Quantity => {
+                self.entered = press(self.entered, key);
+                self.set(|s| s.set_amount(text(self.entered.to_string())));
             }
             Modal::Discount => {
                 self.entered = press(self.entered, key);
@@ -777,6 +787,7 @@ pub fn launch(ui: &ui::App, db: SharedDb, fake: Option<Fake>) -> Res<()> {
         cards: vec![],
         cart: vec![],
         discount: 0,
+        line: 0,
         entered: 0,
         quick_sale: Default::default(),
         payment: Payment::default(),

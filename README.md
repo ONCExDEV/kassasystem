@@ -114,6 +114,11 @@ Changes to documentation alone do not make a release.
 
 ## Third-party parts
 
+<a href="https://slint.dev"><picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/images/MadeWithSlint-logo-dark.svg">
+  <img alt="Made with Slint" src="docs/images/MadeWithSlint-logo-light.svg" height="60">
+</picture></a>
+
 The interface is made with [Slint](https://slint.dev) (royalty-free licence).
 The phone page reads barcodes with
 [zxing-wasm](https://github.com/Sec-ant/zxing-wasm) (MIT), which contains

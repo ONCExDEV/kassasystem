@@ -554,7 +554,8 @@ export component UserDialog inherits Standard {
     title: Form.existing ? @tr("Edit employee") : @tr("New employee");
     dialog-width: 460px;
     Field { label: @tr("Name"); Input { label: parent.label; autofocus: !Form.admin; enabled: !Form.admin; text <=> Form.name; } }
-    Field {
+    if !Form.admin: Check { text: @tr("Log in without a PIN"); checked <=> Form.no-pin; }
+    if !Form.no-pin: Field {
         label: @tr("PIN length");
         HorizontalLayout {
             spacing: 16px;
@@ -563,7 +564,7 @@ export component UserDialog inherits Standard {
             Check { round: true; width: 110px; text: @tr("6 digits"); checked: Form.pin-length == 1; toggled => { Form.pin-length = 1; } }
         }
     }
-    Field {
+    if !Form.no-pin: Field {
         label: @tr("PIN");
         Input {
             label: parent.label;
@@ -748,4 +749,12 @@ export component LabelsDialog inherits Standard {
     }
     if Form.info != "": Hint { text: Form.info; color: Theme.text; }
     Buttons { Cancel { } Main { text: @tr("Make PDF"); } }
+}
+
+export component QuantityDialog inherits Standard {
+    title: @tr("Number of products");
+    Hint { text: State.amount-title; font-size: 16px; }
+    AmountBox { text: "× " + State.amount; }
+    NumPad { key(k) => { Logic.say(Act.typed, 0, k); } }
+    Buttons { Cancel { } Main { text: @tr("Apply"); } }
 }

@@ -1,5 +1,4 @@
 import { ListView } from "std-widgets.slint";
-import { AboutSlint } from "std-widgets.slint";
 import { Theme, Screen, Icons } from "theme.slint";
 import { Act, Logic, State, Line } from "logic.slint";
 import {
@@ -375,11 +374,6 @@ component GeneralTab inherits Scroll {
                 Hint { text: @tr("Fixed buttons for amounts without a scanned product (such as a deposit or a service), each with its own VAT rate. Make your own under Manage > VAT quick buttons."); }
                 Check { text: @tr("Show VAT quick buttons in the register"); checked <=> State.quick-enabled; toggled => { Logic.act(Act.save-quick-setting, 0); } }
             }
-            Panel {
-                title: @tr("Customers");
-                Hint { text: @tr("Switch this off if you do not link customers to sales. The choice at payment and the Customers page disappear; saved customers are kept."); }
-                Check { text: @tr("Use customers"); checked <=> State.customers-enabled; toggled => { Logic.act(Act.save-customers-setting, 0); } }
-            }
         }
         Column-box {
             share: root.half;
@@ -407,11 +401,9 @@ component GeneralTab inherits Scroll {
                 }
             }
             Panel {
-                title: @tr("About");
-                HorizontalLayout {
-                    alignment: start;
-                    AboutSlint { width: 220px; height: 110px; }
-                }
+                title: @tr("Customers");
+                Hint { text: @tr("Switch this off if you do not link customers to sales. The choice at payment and the Customers page disappear; saved customers are kept."); }
+                Check { text: @tr("Use customers"); checked <=> State.customers-enabled; toggled => { Logic.act(Act.save-customers-setting, 0); } }
             }
         }
     }
@@ -505,6 +497,11 @@ component ShiftTab inherits Scroll {
                     Button { text: @tr("Print X report (interim)"); clicked => { Logic.act(Act.print-x, 0); } }
                     Button { text: @tr("Close register (Z report)"); kind: Kind.primary; clicked => { Logic.act(Act.close-shift, 0); } }
                 }
+            }
+            Panel {
+                title: @tr("Starting cash");
+                Hint { text: @tr("Switch this off if you do not count the drawer. The register then opens right away. Selling, receipts and revenue reports keep working, but without a shift there is no X or Z report."); }
+                Check { text: @tr("Ask for the starting cash when opening"); checked <=> State.opening-cash; toggled => { Logic.act(Act.save-opening-cash, 0); } }
             }
         }
         Column-box {
@@ -601,6 +598,12 @@ component AdvancedTab inherits Scroll {
                 }
                 Field { label: @tr("Address"); TextField { label: parent.label; read-only: true; text: State.phone-address; } }
                 Row-of-buttons { Button { text: @tr("New token (disconnects old phones)"); clicked => { Logic.act(Act.new-token, 0); } } }
+                Rectangle { height: 1px; background: Theme.border; }
+                Hint { text: @tr("Choose what you see on the phone for a product. What is switched off disappears there; what was already filled in stays as it is."); }
+                Check { text: @tr("Category"); checked <=> State.phone-category; toggled => { Logic.act(Act.save-phone-fields, 0); } }
+                Check { text: @tr("Track stock"); checked <=> State.phone-stock; toggled => { Logic.act(Act.save-phone-fields, 0); } }
+                Check { text: @tr("Warning at low stock"); enabled: State.phone-stock; checked <=> State.phone-low-stock; toggled => { Logic.act(Act.save-phone-fields, 0); } }
+                Check { text: @tr("Supplier"); checked <=> State.phone-supplier; toggled => { Logic.act(Act.save-phone-fields, 0); } }
             }
         }
     }

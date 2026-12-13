@@ -565,9 +565,6 @@ msgstr "Simpele offline sleutel: geen sterke kopieerbeveiliging, alleen een basi
 msgid "Licence key"
 msgstr "Licentiesleutel"
 
-msgid "About"
-msgstr "Over"
-
 msgid "Shop details"
 msgstr "Winkelgegevens"
 
@@ -1464,3 +1461,30 @@ msgstr "Mijn voorkeuren"
 
 msgid "Done"
 msgstr "Klaar"
+
+msgid "Starting cash"
+msgstr "Beginbedrag"
+
+msgid "Switch this off if you do not count the drawer. The register then opens right away. Selling, receipts and revenue reports keep working, but without a shift there is no X or Z report."
+msgstr "Zet dit uit als je de lade niet telt. De kassa opent dan meteen. Verkopen, bonnen en omzetrapporten blijven werken, maar zonder dienst is er geen X- of Z-rapport."
+
+msgid "Ask for the starting cash when opening"
+msgstr "Beginbedrag vragen bij het openen"
+
+msgid "Choose what you see on the phone for a product. What is switched off disappears there; what was already filled in stays as it is."
+msgstr "Kies wat je op de telefoon bij een product ziet. Wat uit staat, verdwijnt daar; wat al ingevuld was, blijft zoals het is."
+
+msgid "Track stock"
+msgstr "Voorraad bijhouden"
+
+msgid "Warning at low stock"
+msgstr "Waarschuwing bij lage voorraad"
+
+msgid "Log in without a PIN"
+msgstr "Inloggen zonder pincode"
+
+msgid "Number of products"
+msgstr "Aantal"
+
+msgid "Enter a number from 1 to 9999"
+msgstr "Vul een aantal in van 1 tot 9999"

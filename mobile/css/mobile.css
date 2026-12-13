@@ -219,3 +219,6 @@ button {
 .session-list-actions { display: flex; flex-direction: column; gap: 6px; }
 .session-list-actions button { margin: 0; padding: 8px 12px; font-size: 13px; white-space: nowrap; }
 .btn-danger { background: var(--danger-soft); color: var(--danger); }
+
+/* Switched off in the settings of the register. */
+[data-field].off { display: none; }

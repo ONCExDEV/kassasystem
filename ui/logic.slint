@@ -5,11 +5,12 @@ export enum Act {
     // start-up and staff
     create-admin, import-first, import-electron, choose-user, login-key, login-back, login,
     open-shift, skip-shift, log-out, log-out-anyway,
-    open-preferences, set-cursor, save-skip-login, save-customers-setting,
+    open-preferences, set-cursor, save-skip-login, save-customers-setting, save-opening-cash, save-phone-fields,
     // navigation
     show-page, show-tab, close-modal, primary, typed, confirm-yes, confirm-no,
     // register
     choose-category, search, scan, press-card, cart-less, cart-more, cart-remove, clear-cart,
+    open-quantity,
     open-pay, pay-method, pay-exact, pay-amount, open-drawer,
     open-discount, discount-mode,
     open-park, open-parked, resume-parked, delete-parked,
@@ -38,7 +39,7 @@ export enum Stage { setup, login, pin, shift, main }
 
 export enum Modal {
     none, pay, amount, discount, park, parked, refund, history, receipt, print-ask,
-    category, product, stock, labels, supplier, quick, customer, pin, shift-close, user, preferences,
+    category, product, stock, labels, supplier, quick, customer, pin, shift-close, user, preferences, quantity,
 }
 
 export struct Line {
@@ -151,6 +152,12 @@ export global State {
     in-out property <bool> has-employees;
     in-out property <bool> no-login;
     in-out property <bool> customers-enabled: true;
+    in-out property <bool> opening-cash: true;
+    /// What the product form on the phone shows.
+    in-out property <bool> phone-category: true;
+    in-out property <bool> phone-stock: true;
+    in-out property <bool> phone-low-stock: true;
+    in-out property <bool> phone-supplier: true;
     in-out property <string> clock;
     in-out property <string> date;
     in-out property <string> toast;
@@ -281,6 +288,7 @@ export global Form {
     in-out property <string> pin;
     /// 0 = four digits, 1 = six digits
     in-out property <int> pin-length;
+    in-out property <bool> no-pin;
     in-out property <int> theme;
     in-out property <int> cursor;
     in-out property <bool> active;

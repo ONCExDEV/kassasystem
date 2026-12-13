@@ -42,6 +42,7 @@ impl App {
             3 => {
                 self.show_shift()?;
                 self.set(|s| {
+                    s.set_opening_cash(get("ask_opening_cash") != "0");
                     s.set_keep_parked(index_in(&PARKED_DAYS, &get("parked_sales_retention_days"), 0));
                     s.set_keep_sales(index_in(&SALES_DAYS, &get("sales_retention_days"), 0));
                 });
@@ -51,6 +52,10 @@ impl App {
                 self.set(|s| {
                     s.set_baud(index_in(&BAUDS, &get("customer_display_baud"), 2));
                     s.set_display_status("".into());
+                    s.set_phone_category(get("phone_show_category") != "0");
+                    s.set_phone_stock(get("phone_show_stock") != "0");
+                    s.set_phone_low_stock(get("phone_show_low_stock") != "0");
+                    s.set_phone_supplier(get("phone_show_supplier") != "0");
                 });
                 self.load_ports();
                 self.show_phone()?;
@@ -305,7 +310,9 @@ impl App {
         let existing = u.is_some();
         let u = u.unwrap_or(User { active: true, pincode_length: 4, ..Default::default() });
         let (theme, cursor) = self.preferences(id);
+        let no_pin = !self.setting(&format!("user_{id}_no_pin")).is_empty();
         self.form(|f| {
+            f.set_no_pin(no_pin);
             f.set_theme(theme);
             f.set_cursor(cursor);
             f.set_existing(existing);
@@ -337,7 +344,27 @@ impl App {
         if v.0.is_empty() {
             return Err(tr("Enter a name"));
         }
+        // "made": got a random PIN nobody knows, because none was chosen.
+        let mut no_pin = false;
+        self.form(|f| no_pin = f.get_no_pin() && !v.4);
+        let key = |id: i64| format!("user_{id}_no_pin");
+        let before = self.setting(&key(self.editing)).to_string();
+        let mut state = "";
+        if no_pin {
+            state = if before.is_empty() { "1" } else { &before };
+            v.1.clear();
+            if self.editing == 0 {
+                let mut random = [0u8; 6];
+                getrandom::fill(&mut random).map_err(crate::db::e2s)?;
+                (v.1, v.2, state) = (random.iter().map(|b| char::from(b'0' + b % 10)).collect(), 6, "made");
+            }
+        } else if before == "made" && v.1.is_empty() {
+            return Err(tr("Enter a PIN"));
+        }
         let id = self.db.lock().save_user(self.editing, &v.0, &v.1, v.2, v.3)?;
+        if state != before {
+            self.save_settings(&[(&key(id), state)])?;
+        }
         let mut own = (0, 0);
         self.form(|f| own = (f.get_theme(), f.get_cursor()));
         if own != self.preferences(id) {
@@ -375,6 +402,14 @@ impl App {
             }
         };
         self.set(|s| s.set_shift_status(text(status)));
+        Ok(())
+    }
+
+    pub(super) fn save_opening_cash(&mut self) -> Res<()> {
+        let mut on = true;
+        self.set(|s| on = s.get_opening_cash());
+        self.save_settings(&[("ask_opening_cash", if on { "1" } else { "0" })])?;
+        self.toast(tr("Saved"));
         Ok(())
     }
 
@@ -583,6 +618,17 @@ impl App {
             s.set_phone_address(text(address));
             s.set_qr(qr);
         });
+        Ok(())
+    }
+
+    pub(super) fn save_phone_fields(&mut self) -> Res<()> {
+        let mut on = [true; 4];
+        self.set(|s| on = [s.get_phone_category(), s.get_phone_stock(), s.get_phone_low_stock(), s.get_phone_supplier()]);
+        let keys = ["phone_show_category", "phone_show_stock", "phone_show_low_stock", "phone_show_supplier"];
+        let values: Vec<_> = keys.into_iter().zip(on.map(|o| if o { "1" } else { "0" })).collect();
+        self.save_settings(&values)?;
+        self.hub.tell_phones("fields", serde_json::Value::Null);
+        self.toast(tr("Saved"));
         Ok(())
     }
 

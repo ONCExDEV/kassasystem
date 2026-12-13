@@ -170,6 +170,7 @@ fn router(app: App) -> Router {
     let api = Router::new()
         .route("/categories", get(|State(a): State<App>| async move { out(a.db.lock().categories()?) }))
         .route("/suppliers", get(|State(a): State<App>| async move { out(a.db.lock().suppliers()?) }))
+        .route("/fields", get(fields))
         .route("/products", get(|State(a): State<App>| async move { out(a.db.lock().products()?) }).post(create_product))
         .route("/products/barcode/{code}", get(by_barcode))
         .route("/products/{id}", put(update_product).delete(delete_product))
@@ -286,6 +287,19 @@ async fn live(mut socket: WebSocket, a: App, token: String) {
             msg = socket.recv() => if !matches!(msg, Some(Ok(_))) { break },
         }
     }
+}
+
+/// Which parts of a product the phone shows; chosen in the settings.
+async fn fields(State(a): State<App>) -> Json<Value> {
+    let settings = a.db.lock().settings();
+    let on = |k: &str| settings.get(&format!("phone_show_{k}")).map(String::as_str) != Some("0");
+    Json(json!({
+        "category": on("category"),
+        "stock": on("stock"),
+        // Without stock there is nothing to warn about.
+        "low_stock": on("stock") && on("low_stock"),
+        "supplier": on("supplier"),
+    }))
 }
 
 async fn by_barcode(State(a): State<App>, Path(code): Path<String>) -> Api {

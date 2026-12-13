@@ -168,6 +168,11 @@ impl App {
     pub(super) fn choose_user(&mut self, id: i64) -> Res<()> {
         let Some(user) = self.people.iter().find(|u| u.id == id).cloned() else { return self.show_login() };
         self.pin.clear();
+        if !user.is_admin() && !self.setting(&format!("user_{id}_no_pin")).is_empty() {
+            self.db.lock().audit(Some(&user.name), "ingelogd", serde_json::json!({ "zonder_pincode": true }));
+            self.user = Some(user);
+            return self.after_login();
+        }
         self.set(|s| {
             s.set_pin_title(text(trf("PIN for {0}", &[&user_name(&user.name)])));
             s.set_pin_filled(0);
@@ -235,6 +240,9 @@ impl App {
     // ---------- shift ----------
 
     fn ask_opening_cash(&mut self) -> Res<()> {
+        if self.setting("ask_opening_cash") == "0" {
+            return self.enter_main();
+        }
         self.form(|f| f.set_amount("0,00".into()));
         self.set(|s| s.set_stage(Stage::Shift));
         Ok(())

@@ -154,7 +154,8 @@ impl App {
     }
 
     fn add(&mut self, p: &Product) {
-        match self.cart.iter_mut().find(|i| i.product_id == Some(p.id)) {
+        self.line = self.cart.iter().position(|i| i.product_id == Some(p.id)).unwrap_or(self.cart.len());
+        match self.cart.get_mut(self.line) {
             Some(i) => i.quantity += 1.0,
             None => self.cart.push(CartItem {
                 product_id: Some(p.id),
@@ -172,10 +173,49 @@ impl App {
             i.quantity += by;
             if i.quantity <= 0.0 {
                 self.cart.remove(index);
+                self.line = self.cart.len().saturating_sub(1);
+            } else {
+                self.line = index;
             }
         }
         self.show_cart();
         self.refocus();
+        Ok(())
+    }
+
+    /// For one line of the cart, or with -1 the one that was touched last.
+    pub(super) fn open_quantity(&mut self, index: i64) -> Res<()> {
+        if self.cart.is_empty() {
+            return Err(tr("The cart is empty"));
+        }
+        self.line = usize::try_from(index).unwrap_or(self.line).min(self.cart.len() - 1);
+        let item = &self.cart[self.line];
+        self.entered = 0;
+        self.set(|s| {
+            s.set_amount_title(text(&item.name));
+            s.set_amount(text(number(item.quantity)));
+        });
+        self.open(Modal::Quantity);
+        Ok(())
+    }
+
+    pub(super) fn confirm_quantity(&mut self) -> Res<()> {
+        let mut shown = SharedString::new();
+        self.set(|s| shown = s.get_amount());
+        // Nothing typed: the number stays what it was.
+        if self.entered != 0 || shown == "0" {
+            // A scanned barcode ends up here too, and must not become a quantity.
+            if !(1..=9999).contains(&self.entered) {
+                self.entered = 0;
+                self.set(|s| s.set_amount("0".into()));
+                return Err(tr("Enter a number from 1 to 9999"));
+            }
+            if let Some(i) = self.cart.get_mut(self.line) {
+                i.quantity = self.entered as f64;
+            }
+        }
+        self.close_modal();
+        self.show_cart();
         Ok(())
     }
 
@@ -207,6 +247,7 @@ impl App {
             return Err(tr("Enter an amount"));
         }
         let (name, tax_rate) = self.quick_sale.clone();
+        self.line = self.cart.len();
         self.cart.push(CartItem { product_id: None, name, price: euros(self.entered), tax_rate, quantity: 1.0 });
         self.close_modal();
         self.show_cart();

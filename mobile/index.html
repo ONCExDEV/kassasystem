@@ -144,10 +144,10 @@
       <h2 id="detail-name"></h2>
       <div class="detail-row"><span class="label">Price</span><span id="detail-price"></span></div>
       <div class="detail-row"><span class="label">Barcode</span><span id="detail-barcode"></span></div>
-      <div class="detail-row"><span class="label">Category</span><span id="detail-category"></span></div>
+      <div class="detail-row" data-field="category"><span class="label">Category</span><span id="detail-category"></span></div>
       <div class="detail-row"><span class="label">VAT</span><span id="detail-tax"></span></div>
-      <div class="detail-row"><span class="label">Stock</span><span id="detail-stock"></span></div>
-      <div class="detail-row"><span class="label">Supplier</span><span id="detail-supplier"></span></div>
+      <div class="detail-row" data-field="stock"><span class="label">Stock</span><span id="detail-stock"></span></div>
+      <div class="detail-row" data-field="supplier"><span class="label">Supplier</span><span id="detail-supplier"></span></div>
       <button class="btn-primary" id="btn-edit-product">Edit</button>
       <button class="btn-secondary btn-block" id="btn-back-to-scan">Back to scanning</button>
     </div>
@@ -176,8 +176,10 @@
         </div>
       </div>
 
-      <label>Category</label>
-      <select id="product-category"></select>
+      <div data-field="category">
+        <label>Category</label>
+        <select id="product-category"></select>
+      </div>
 
       <label>Barcode</label>
       <div class="barcode-row">
@@ -185,7 +187,7 @@
         <button class="btn-secondary" id="btn-generate-barcode">Generate</button>
       </div>
 
-      <div class="form-row-inline">
+      <div class="form-row-inline" data-field="stock">
         <div class="form-row-checkbox">
           <input type="checkbox" id="product-track-stock">
           <label style="margin:0" for="product-track-stock">Track stock</label>
@@ -197,11 +199,11 @@
       </div>
 
       <div class="form-row-inline">
-        <div>
+        <div data-field="supplier">
           <label>Supplier</label>
           <select id="product-supplier"><option value="">None</option></select>
         </div>
-        <div>
+        <div data-field="low_stock">
           <label>Warn at stock &le;</label>
           <input type="number" step="1" id="product-low-stock" placeholder="e.g. 5">
         </div>
