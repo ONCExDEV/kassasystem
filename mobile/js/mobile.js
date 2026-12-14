@@ -421,13 +421,23 @@ function generateEAN13() {
   return digits + check;
 }
 
+/** The VAT rate that was used last is the one for the next new product. */
+function lastTax() {
+  const rate = localStorage.getItem('kassa_mobile_tax');
+  return ['21', '9', '0'].includes(rate) ? rate : '21';
+}
+/** Only looking at or renaming an old product is not choosing a rate. */
+function rememberTax(before, rate) {
+  if (!before || Number(before.tax_rate) !== rate) localStorage.setItem('kassa_mobile_tax', String(rate));
+}
+
 function openProductForm(product, prefillBarcode) {
   mobileState.formCancelTarget = document.getElementById('view-detail').classList.contains('active') ? 'detail' : 'scan';
   document.getElementById('form-title').textContent = product ? t('Edit product') : t('New product');
   document.getElementById('product-id').value = product ? product.id : '';
   document.getElementById('product-name').value = product ? product.name : '';
   document.getElementById('product-price').value = product ? product.price : '';
-  document.getElementById('product-tax').value = product ? product.tax_rate : '21';
+  document.getElementById('product-tax').value = product ? product.tax_rate : lastTax();
   document.getElementById('product-category').value = product && product.category_id ? product.category_id : '';
   document.getElementById('product-barcode').value = product ? (product.barcode || '') : (prefillBarcode || '');
   document.getElementById('product-track-stock').checked = product ? !!product.track_stock : false;
@@ -457,8 +467,10 @@ async function saveProductForm() {
     active: true
   };
 
+  const before = id ? mobileState.currentProduct : null;
   try {
     const saved = id ? await api('/products/' + id, { method: 'PUT', body: payload }) : await api('/products', { method: 'POST', body: payload });
+    rememberTax(before, payload.tax_rate);
     mobileState.currentProduct = saved;
     renderDetail(saved);
     showResult(saved);
