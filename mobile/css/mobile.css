@@ -222,3 +222,7 @@ button {
 
 /* Switched off in the settings of the register. */
 [data-field].off { display: none; }
+
+/* The same page is the whole app or only the scanner of the register. */
+body[data-app=scan] .only-products, body[data-app=products] .only-scan { display: none; }
+#btn-one-more { margin-top: 12px; }

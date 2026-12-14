@@ -5,7 +5,7 @@ export enum Act {
     // start-up and staff
     create-admin, import-first, import-electron, choose-user, login-key, login-back, login,
     open-shift, skip-shift, log-out, log-out-anyway,
-    open-preferences, set-cursor, save-skip-login, save-customers-setting, save-opening-cash, save-phone-fields,
+    open-preferences, open-phone-scanner, set-cursor, save-skip-login, save-customers-setting, save-opening-cash, save-phone-fields,
     // navigation
     show-page, show-tab, close-modal, primary, typed, confirm-yes, confirm-no,
     // register
@@ -39,7 +39,7 @@ export enum Stage { setup, login, pin, shift, main }
 
 export enum Modal {
     none, pay, amount, discount, park, parked, refund, history, receipt, print-ask,
-    category, product, stock, labels, supplier, quick, customer, pin, shift-close, user, preferences, quantity,
+    category, product, stock, labels, supplier, quick, customer, pin, shift-close, user, preferences, quantity, phone-scanner,
 }
 
 export struct Line {
@@ -52,6 +52,7 @@ export struct Line {
 export struct Card {
     name: string,
     price: string,
+    barcode: string,
     sold-out: bool,
     quick: bool,
     strip: color,
@@ -123,6 +124,8 @@ export struct Paper {
 export global Logic {
     callback act(Act, int);
     callback say(Act, int, string);
+    /// A key of the keyboard on the screen.
+    callback key(string);
 
     pure callback digits(string, int) -> string;
     pure callback is-digit(string) -> bool;
@@ -151,6 +154,10 @@ export global State {
     in-out property <bool> skip-login;
     in-out property <bool> has-employees;
     in-out property <bool> no-login;
+    /// Whether who is logged in may use a phone as the scanner.
+    in-out property <bool> may-phone-scan;
+    in-out property <image> scan-qr;
+    in-out property <string> scan-address;
     in-out property <bool> customers-enabled: true;
     in-out property <bool> opening-cash: true;
     /// What the product form on the phone shows.
@@ -289,6 +296,7 @@ export global Form {
     /// 0 = four digits, 1 = six digits
     in-out property <int> pin-length;
     in-out property <bool> no-pin;
+    in-out property <bool> phone-scan;
     in-out property <int> theme;
     in-out property <int> cursor;
     in-out property <bool> active;

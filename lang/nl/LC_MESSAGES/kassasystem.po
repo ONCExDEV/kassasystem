@@ -1488,3 +1488,42 @@ msgstr "Aantal"
 
 msgid "Enter a number from 1 to 9999"
 msgstr "Vul een aantal in van 1 tot 9999"
+
+msgid "May use a phone as scanner for the register"
+msgstr "Mag een telefoon als scanner voor de kassa gebruiken"
+
+msgid "Use phone as scanner"
+msgstr "Telefoon als scanner gebruiken"
+
+msgid "Scan this QR code with your phone (on the same Wi-Fi network). What you scan with the phone then goes straight into the cart of this register."
+msgstr "Scan deze QR-code met je telefoon (op hetzelfde wifi-netwerk). Wat je daarna met de telefoon scant, komt meteen in de winkelwagen van deze kassa."
+
+msgid "This code is yours. The phone can only scan for the register, not change products."
+msgstr "Deze code is van jou. De telefoon kan alleen scannen voor de kassa en geen producten aanpassen."
+
+msgid "The administrator has not allowed this for you"
+msgstr "De beheerder heeft dit niet voor jou aangezet"
+
+msgid "The register does not answer"
+msgstr "De kassa reageert niet"
+
+msgid "Open the register first"
+msgstr "Open eerst de kassa"
+
+msgid "Close the window that is open on the register first"
+msgstr "Sluit eerst het venster dat op de kassa openstaat"
+
+msgid "Keyboard"
+msgstr "Toetsenbord"
+
+msgid "Erase"
+msgstr "Wissen"
+
+msgid "Hide keyboard"
+msgstr "Toetsenbord verbergen"
+
+msgid "Capital letters"
+msgstr "Hoofdletters"
+
+msgid "Space"
+msgstr "Spatie"

@@ -239,16 +239,16 @@ const Beep = {
     if (!this.ctx && Audio) this.ctx = new Audio();
     if (this.ctx && this.ctx.state !== 'running') this.ctx.resume().catch(() => {});
   },
-  play() {
-    if (navigator.vibrate) navigator.vibrate(60);
+  play(good = true) {
+    if (navigator.vibrate) navigator.vibrate(good ? 60 : [120, 80, 120]);
     if (!this.ctx || this.ctx.state !== 'running') return;
     const tone = this.ctx.createOscillator(), volume = this.ctx.createGain(), now = this.ctx.currentTime;
-    tone.frequency.value = 1900;
+    tone.frequency.value = good ? 1900 : 320;
     volume.gain.setValueAtTime(0.15, now);
-    volume.gain.exponentialRampToValueAtTime(0.001, now + 0.12);
+    volume.gain.exponentialRampToValueAtTime(0.001, now + (good ? 0.12 : 0.4));
     tone.connect(volume).connect(this.ctx.destination);
     tone.start(now);
-    tone.stop(now + 0.13);
+    tone.stop(now + (good ? 0.13 : 0.41));
   }
 };
 document.addEventListener('click', () => Beep.unlock());

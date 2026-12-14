@@ -1,6 +1,12 @@
 // English is the source language; the register tells which language to use
 // through <html lang>.
 const DUTCH = {
+  "This phone may not scan for the register.": "Deze telefoon mag niet voor de kassa scannen.",
+  "On the register, tap the button below your name and choose Use phone as scanner. Is that missing? Then ask the administrator.": "Tik op de kassa op het knopje onder je naam en kies Telefoon als scanner gebruiken. Zie je dat niet? Vraag het dan aan de beheerder.",
+  "+1 of this product": "Nog 1 van dit product",
+  "Use as scanner for the register": "Als scanner voor de kassa gebruiken",
+  "Total on the register": "Totaal op de kassa",
+  "In the cart": "In de winkelwagen",
   "Zoom": "Zoom",
   "Zoom in": "Inzoomen",
   "Zoom out": "Uitzoomen",

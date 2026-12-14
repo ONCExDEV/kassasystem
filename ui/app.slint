@@ -9,8 +9,9 @@ import { ManagePage, CustomersPage, ReportsPage, SettingsPage } from "pages.slin
 import {
     PayDialog, AmountDialog, DiscountDialog, ParkDialog, ParkedDialog, RefundDialog, HistoryDialog, ReceiptDialog,
     PrintAskDialog, CategoryDialog, ProductDialog, StockDialog, LabelsDialog, SupplierDialog, QuickDialog,
-    CustomerDialog, PinDialog, ShiftCloseDialog, UserDialog, PreferencesDialog, QuantityDialog,
+    CustomerDialog, PinDialog, ShiftCloseDialog, UserDialog, PreferencesDialog, QuantityDialog, PhoneScannerDialog,
 } from "dialogs.slint";
+import { Keyboard } from "keyboard.slint";
 
 export { Theme, Logic, State, Form }
 
@@ -216,7 +217,7 @@ component ShiftScreen inherits StartCard {
     Hint { text: @tr("Count the starting cash in the drawer and enter it below."); horizontal-alignment: center; }
     Field {
         label: @tr("Starting cash (€)");
-        TextField { label: parent.label; autofocus: true; text <=> Form.amount; accepted => { Logic.act(Act.open-shift, 0); } }
+        TextField { label: parent.label; autofocus: true; numeric: true; text <=> Form.amount; accepted => { Logic.act(Act.open-shift, 0); } }
     }
     HorizontalLayout {
         spacing: 10px;
@@ -301,6 +302,22 @@ export component App inherits Window {
         }
     }
 
+    // A click on an empty spot brings the keyboard here; scanning must go on.
+    property <bool> nothing-focused: root-keys.has-focus;
+    changed nothing-focused => { if (nothing-focused) { Screen.keyboard = false; refocus.running = true; } }
+
+    // The keyboard on the screen belongs to one place; elsewhere it starts hidden.
+    property <Modal> at-modal: State.modal;
+    property <Stage> at-stage: State.stage;
+    property <int> at-page: State.page;
+    property <bool> at-question: State.question != "" || State.busy != "";
+    changed at-modal => { Screen.keyboard = false; }
+    changed at-stage => { Screen.keyboard = false; }
+    changed at-page => { Screen.keyboard = false; }
+    changed at-question => { Screen.keyboard = false; }
+    property <bool> on-page: State.stage == Stage.main && State.modal == Modal.none;
+    property <length> page-loss: on-page ? Screen.keyboard-height : 0px;
+
     root-keys := FocusScope {
         capture-key-pressed(event) => {
             if (event.text == Key.F3 && State.stage == Stage.main && State.modal == Modal.none && State.page == 0) {
@@ -330,10 +347,10 @@ export component App inherits Window {
                     clip: true;
                     // Always there, so the cart, search and scroll position survive a look at another page.
                     page0 := RegisterPage { width: parent.width; height: parent.height; visible: State.page == 0; }
-                    if State.page == 1: ManagePage { width: parent.width; height: parent.height; }
-                    if State.page == 2: CustomersPage { width: parent.width; height: parent.height; }
-                    if State.page == 3: ReportsPage { width: parent.width; height: parent.height; }
-                    if State.page == 4: SettingsPage { width: parent.width; height: parent.height; }
+                    if State.page == 1: ManagePage { y: 0px; width: parent.width; height: parent.height - root.page-loss; }
+                    if State.page == 2: CustomersPage { y: 0px; width: parent.width; height: parent.height - root.page-loss; }
+                    if State.page == 3: ReportsPage { y: 0px; width: parent.width; height: parent.height - root.page-loss; }
+                    if State.page == 4: SettingsPage { y: 0px; width: parent.width; height: parent.height - root.page-loss; }
                 }
             }
         }
@@ -357,6 +374,7 @@ export component App inherits Window {
         if State.modal == Modal.pin: PinDialog { }
         if State.modal == Modal.shift-close: ShiftCloseDialog { }
         if State.modal == Modal.user: UserDialog { }
+        if State.modal == Modal.phone-scanner: PhoneScannerDialog { }
         if State.modal == Modal.quantity: QuantityDialog { }
         if State.modal == Modal.preferences: PreferencesDialog { }
 
@@ -364,6 +382,15 @@ export component App inherits Window {
         if State.stage == Stage.login: LoginScreen { }
         if State.stage == Stage.pin: PinScreen { }
         if State.stage == Stage.shift: ShiftScreen { }
+
+        if Screen.keyboard: Keyboard {
+            // Next to the cart, so that stays usable.
+            property <bool> beside: root.on-page && State.page == 0;
+            x: root.on-page ? 88px : 0px;
+            y: parent.height - self.height;
+            width: parent.width - self.x - (self.beside ? (Screen.width < 1200px ? 380px : 400px) : 0px);
+            height: Screen.keyboard-height;
+        }
 
         if State.question != "": Question { }
 
@@ -383,7 +410,7 @@ export component App inherits Window {
 
         if State.toast != "": Rectangle {
             x: (parent.width - self.width) / 2;
-            y: parent.height - self.height - 24px;
+            y: parent.height - self.height - 24px - Screen.keyboard-height;
             width: min(parent.width - 40px, note.preferred-width + 40px);
             height: 46px;
             border-radius: 10px;

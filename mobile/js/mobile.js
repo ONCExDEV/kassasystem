@@ -13,6 +13,10 @@ const mobileState = {
   startingSession: false // name field is open, waiting for confirmation
 };
 
+// Opened as /scan: what is scanned goes into the cart of the register.
+const SCAN_APP = document.body.dataset.app === 'scan';
+const TOKEN_KEY = SCAN_APP ? 'kassa_scan_token' : 'kassa_mobile_token';
+
 function showView(name) {
   document.querySelectorAll('.view').forEach(v => v.classList.remove('active'));
   document.getElementById('view-' + name).classList.add('active');
@@ -23,11 +27,11 @@ function loadToken() {
   const params = new URLSearchParams(window.location.search);
   const fromUrl = params.get('token');
   if (fromUrl) {
-    localStorage.setItem('kassa_mobile_token', fromUrl);
+    localStorage.setItem(TOKEN_KEY, fromUrl);
     if (params.get('session')) localStorage.setItem('kassa_mobile_session_id', params.get('session'));
     window.history.replaceState({}, '', window.location.pathname);
   }
-  return localStorage.getItem('kassa_mobile_token');
+  return localStorage.getItem(TOKEN_KEY);
 }
 async function api(path, options = {}) {
   const res = await fetch('/api' + path, {
@@ -59,6 +63,7 @@ function connectWebSocket() {
 
   ws.addEventListener('message', async (event) => {
     const msg = JSON.parse(event.data);
+    if (msg.type === 'access') return; // only for the register itself
     if (msg.type === 'categories') mobileState.categories = await api('/categories');
     if (msg.type === 'suppliers') mobileState.suppliers = await api('/suppliers');
     if (msg.type === 'fields') await loadFields();
@@ -112,7 +117,10 @@ function setupScanner() {
   };
 
   Scanner.zoom = parseFloat(localStorage.getItem('kassa_mobile_zoom')) || 2;
-  Scanner.onCode = code => { flashFrame(); Beep.play(); lookupBarcode(code); };
+  Scanner.onCode = code => {
+    if (SCAN_APP) { scanForRegister(code); return; }
+    flashFrame(); Beep.play(); lookupBarcode(code);
+  };
   Scanner.onState = state => {
     const ready = state === 'ready';
     const busy = state === 'starting';
@@ -147,6 +155,35 @@ function spellings(code) {
   if (/^0\d{12}$/.test(code)) return [code, code.slice(1)];
   if (/^\d{12}$/.test(code)) return [code, '0' + code];
   return [code];
+}
+
+let lastScanned = '';
+/** Sends a barcode to the register, which puts the product in the cart. */
+async function scanForRegister(code) {
+  const number = ++lookupNumber;
+  const statusEl = document.getElementById('scan-status');
+  statusEl.className = 'status-msg';
+  try {
+    const found = await api('/scan', { method: 'POST', body: { code } });
+    flashFrame();
+    Beep.play();
+    if (number !== lookupNumber) return;
+    lastScanned = code;
+    statusEl.textContent = '';
+    document.getElementById('result-name').textContent = found.name;
+    document.getElementById('result-price').textContent = euro(found.price);
+    document.getElementById('result-meta').textContent = t('Total on the register') + ': ' + euro(found.total);
+    document.getElementById('result-session').textContent = '✓ ' + t('In the cart') + ': ' + String(found.quantity).replace('.', ',') + '×';
+    document.getElementById('scan-result').style.display = '';
+  } catch (err) {
+    Beep.play(false);
+    if (err.status === 401) { showView('token-gate'); return; }
+    if (number !== lookupNumber) return;
+    hideResult();
+    statusEl.className = 'status-msg error';
+    statusEl.textContent = err.status ? err.message
+      : t('The register cannot be reached. Is it switched on and is this phone on the same Wi-Fi?');
+  }
 }
 
 let lookupNumber = 0;
@@ -487,8 +524,10 @@ function initEvents() {
     if (!code) return;
     document.getElementById('manual-barcode').value = '';
     document.getElementById('manual-barcode').blur(); // puts the keyboard away
-    lookupBarcode(code);
+    if (SCAN_APP) scanForRegister(code); else lookupBarcode(code);
   });
+  document.getElementById('btn-one-more').addEventListener('click', () => scanForRegister(lastScanned));
+  document.getElementById('btn-scan-app').addEventListener('click', () => { location.href = '/scan?token=' + encodeURIComponent(mobileState.token); });
   document.getElementById('manual-barcode').addEventListener('keydown', e => {
     if (e.key === 'Enter') document.getElementById('btn-manual-lookup').click();
   });
@@ -540,7 +579,7 @@ async function moveToFixedHost() {
     const answer = await (await fetch(base + '/hello', { signal: stop.signal, cache: 'no-store' })).json();
     if (answer.name !== document.body.dataset.authority) return false;
     const session = localStorage.getItem('kassa_mobile_session_id');
-    location.replace(base + '/?token=' + encodeURIComponent(mobileState.token) + (session ? '&session=' + session : ''));
+    location.replace(base + (SCAN_APP ? '/scan' : '/') + '?token=' + encodeURIComponent(mobileState.token) + (session ? '&session=' + session : ''));
     return true;
   } catch (err) {
     return false;
@@ -576,7 +615,7 @@ function showTip() {
 function addManifest() {
   const link = document.createElement('link');
   link.rel = 'manifest';
-  link.href = 'manifest.json?token=' + encodeURIComponent(mobileState.token);
+  link.href = 'manifest.json?token=' + encodeURIComponent(mobileState.token) + (SCAN_APP ? '&app=scan' : '');
   document.head.appendChild(link);
 }
 
@@ -594,9 +633,13 @@ async function init() {
   showTip();
 
   try {
-    mobileState.categories = await api('/categories');
-    mobileState.suppliers = await api('/suppliers');
-    await loadFields();
+    if (SCAN_APP) {
+      await api('/scan');
+    } else {
+      mobileState.categories = await api('/categories');
+      mobileState.suppliers = await api('/suppliers');
+      await loadFields();
+    }
   } catch (err) {
     if (err.status === 401) { showView('token-gate'); return; }
     setConnStatus(false);
@@ -608,7 +651,7 @@ async function init() {
   // Before the camera starts, so that permission is asked for one address only.
   if (await moveToFixedHost()) return;
   connectWebSocket();
-  await refreshCurrentSession();
+  if (!SCAN_APP) await refreshCurrentSession();
   showView('scan');
 }
 

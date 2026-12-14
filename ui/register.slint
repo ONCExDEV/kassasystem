@@ -1,6 +1,6 @@
 import { ListView } from "std-widgets.slint";
 import { Theme, Screen, Icons } from "theme.slint";
-import { Act, Logic, State, Card } from "logic.slint";
+import { Act, Logic, State, Card, Modal } from "logic.slint";
 import { Button, IconButton, TextField, ScrollBar, Kind } from "widgets.slint";
 
 component ProductCard inherits Rectangle {
@@ -22,10 +22,12 @@ component ProductCard inherits Rectangle {
         background: area.pressed ? Theme.surface-hover : root.card.quick ? Theme.accent-soft : Theme.panel;
     }
     VerticalLayout {
-        padding: 10px;
-        padding-top: 12px;
+        padding-left: 10px;
+        padding-right: 10px;
+        padding-top: 6px;
+        padding-bottom: 3px;
         alignment: center;
-        spacing: 6px;
+        spacing: root.card.barcode != "" ? 2px : 6px;
         opacity: root.card.sold-out ? 0.4 : 1;
         Text {
             height: min(self.preferred-height, 63px);
@@ -41,6 +43,14 @@ component ProductCard inherits Rectangle {
             text: root.card.price;
             color: Theme.muted;
             font-size: 14px;
+            horizontal-alignment: center;
+            overflow: elide;
+        }
+        // Tells products with the same name apart.
+        if root.card.barcode != "": Text {
+            text: root.card.barcode;
+            color: Theme.muted;
+            font-size: 11.5px;
             horizontal-alignment: center;
             overflow: elide;
         }
@@ -63,19 +73,19 @@ component Grid inherits Rectangle {
         vertical-scrollbar-policy: always-off;
         horizontal-scrollbar-policy: always-off;
         for r in ceil(State.cards.length / root.columns): Rectangle {
-            height: 120px;
+            height: 132px;
             for c in min(root.columns, State.cards.length - r * root.columns): ProductCard {
                 x: c * (root.card-width + root.gap);
                 y: 0px;
                 width: root.card-width;
-                height: 108px;
+                height: 120px;
                 card: State.cards[r * root.columns + c];
                 clicked => { Logic.act(Act.press-card, r * root.columns + c); }
             }
         }
     }
     if State.cards-empty: Text {
-        y: ceil(State.cards.length / root.columns) * 120px + 30px;
+        y: ceil(State.cards.length / root.columns) * 132px + 30px;
         width: parent.width;
         text: @tr("No products found");
         color: Theme.muted;
@@ -204,12 +214,17 @@ component Cart inherits Rectangle {
 }
 
 export component RegisterPage inherits HorizontalLayout {
-    public function focus-scan() { scan.grab(); }
+    public function focus-scan() {
+        // Done searching: the products get their place back.
+        if (search.focused) { Screen.keyboard = false; }
+        scan.grab();
+    }
     public function focus-search() { search.grab(); search.select-all(); }
 
     VerticalLayout {
         padding: 16px;
         padding-right: 8px;
+        padding-bottom: 16px + (State.modal == Modal.none ? Screen.keyboard-height : 0px);
         spacing: 12px;
         horizontal-stretch: 1;
         FlexboxLayout {
@@ -290,6 +305,7 @@ export component RegisterPage inherits HorizontalLayout {
                 spacing: 8px;
                 scan := TextField {
                     placeholder: @tr("Scan barcode or type code + Enter");
+                    numeric: true;
                     // The * of the number pad on a keyboard does the same as the button.
                     edited(t) => { if (t == "*") { self.text = ""; Logic.act(Act.open-quantity, -1); } }
                     accepted(t) => { self.text = ""; Logic.say(Act.scan, 0, t); }

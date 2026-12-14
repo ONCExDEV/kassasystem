@@ -105,6 +105,80 @@ fn start(t: &mut T) {
     assert_eq!(t.db(|d| d.open_shift().unwrap().unwrap().opening_cash), 100.5);
 }
 
+/// Everything here is pressed on the keyboard on the screen.
+fn screen_keyboard(t: &mut T) {
+    let open = |t: &T| t.has("Hide keyboard");
+    let before = cart(t);
+    assert!(!open(t));
+    // The scan field starts with numbers.
+    let scan = "Scan barcode or type code + Enter";
+    t.click(&format!("Keyboard {scan}"));
+    assert!(open(t) && !t.has("q"));
+    for k in ["1", "2", "3", "Erase", "9"] {
+        t.click(k);
+    }
+    assert_eq!(t.value(scan), "129");
+    t.shot("keyboard-scan");
+    t.click("Enter");
+    assert_eq!(toast(t), "Unknown barcode: 129");
+    assert!(open(t)); // for the next code
+    t.click("abc");
+    t.click("a");
+    t.click("Capital letters");
+    t.click("B");
+    t.click("c");
+    t.click("Capital letters");
+    t.click("Capital letters");
+    t.click("D");
+    t.click("E");
+    t.click("Space");
+    t.click("#+é");
+    t.click("Ë");
+    t.click("Capital letters");
+    t.click("ë");
+    assert_eq!(t.value(scan), "aBcDE Ëë");
+    t.typing("77"); // a real scanner or keyboard goes on working
+    assert_eq!(t.value(scan), "aBcDE Ëë77");
+    t.click("Enter");
+    t.click("Hide keyboard");
+    assert!(!open(t));
+    t.typing("77");
+    t.key(Key::Return);
+    assert_eq!(toast(t), "Unknown barcode: 77");
+
+    // Searching: letters, and the keyboard leaves when a product is chosen.
+    let search = "Search product... (F3)";
+    t.click(&format!("Keyboard {search}"));
+    for k in ["c", "o", "l", "a"] {
+        t.click(k);
+    }
+    assert_eq!(t.value(search), "cola");
+    t.shot("keyboard-search");
+    t.click("Cola 330 ml");
+    assert!(!open(t));
+    t.click("One less Cola 330 ml");
+    t.click(&format!("Keyboard {search}"));
+    t.click(&format!("Keyboard {search}")); // the same button hides it
+    assert!(!open(t));
+    t.key(Key::Delete);
+    t.click(&format!("Keyboard {search}"));
+    t.click_at(40., 560.); // and so does an empty spot
+    assert!(!open(t));
+    assert_eq!(cart(t), before);
+
+    // In a dialog, digits only.
+    t.click("Receipt history");
+    t.click(&format!("Keyboard {}", "Search by receipt number (empty = all receipts)"));
+    assert!(open(t) && !t.has("abc") && !t.has(","));
+    t.click("4");
+    t.click("2");
+    assert_eq!(form(t, |f| f.get_search().to_string()), "42");
+    t.shot("keyboard-history");
+    escape(t);
+    assert!(!open(t));
+    assert_eq!(modal(t), Modal::None);
+}
+
 fn register(t: &mut T) {
     // The scan field has the focus all the time.
     let code = t.db(|d| d.products().unwrap().iter().find(|p| p.name == "Cola 330 ml").unwrap().barcode.clone().unwrap());
@@ -117,6 +191,28 @@ fn register(t: &mut T) {
     t.typing("12345");
     t.key(Key::Return);
     assert_eq!(toast(t), "Unknown barcode: 12345");
+    // Clicks on spots where nothing happens: the next scan still arrives.
+    for (x, y) in [(1200., 500.), (1060., 30.), (1150., 620.), (600., 850.), (40., 560.), (1395., 400.)] {
+        t.click_at(x, y);
+        t.typing("77");
+        t.key(Key::Return);
+        assert_eq!(toast(t), "Unknown barcode: 77", "after a click at {x},{y}");
+        t.click("One more Cola 330 ml");
+        t.click("One less Cola 330 ml");
+        t.typing("12345");
+        t.key(Key::Return);
+        assert_eq!(toast(t), "Unknown barcode: 12345");
+    }
+    // Also after searching.
+    t.key(Key::F3);
+    t.typing("cola");
+    t.click_at(600., 850.);
+    t.typing("77");
+    t.key(Key::Return);
+    assert_eq!(toast(t), "Unknown barcode: 77");
+    t.key(Key::F3);
+    t.key(Key::Delete);
+    t.click_at(600., 850.);
     t.click("Chocolate bar");
     t.typing(&code); // still in the scan field after a click on a card
     t.key(Key::Return);
@@ -126,6 +222,8 @@ fn register(t: &mut T) {
     assert_eq!(cart(t), ["2 Cola 330 ml €3,00", "2 Chocolate bar €2,50"]);
     t.click("Remove Chocolate bar");
     assert_eq!(cart(t), ["2 Cola 330 ml €3,00"]);
+
+    screen_keyboard(t);
 
     // Many of the same: the × button is about what was touched last.
     t.click("Energy drink");
@@ -594,11 +692,13 @@ fn settings(t: &mut T, dir: &Path) {
     page(t, "Settings");
     t.click("Staff");
     t.click("Edit Liam");
+    t.click("May use a phone as scanner for the register");
     t.click("Log in without a PIN");
     t.click("Save");
     assert_eq!(toast(t), "Enter a PIN"); // there never was one
     t.fill("PIN", "112233");
     t.click("Save");
+    assert!(t.db(|d| d.users().unwrap().iter().all(|u| d.may_phone_scan(u) == (u.is_admin() || u.name == "Liam"))));
     t.click("Edit Liam");
     t.click("Delete");
     t.click("Delete");
@@ -706,6 +806,7 @@ fn employee(t: &mut T) {
     t.click("Purple");
     assert_eq!(theme(t), 3);
     t.shot("employee-preferences");
+    assert!(!t.has("Use phone as scanner")); // not allowed for Emma
     t.click("Done");
     t.click("Log out");
     t.click("Log out without closing");
@@ -724,6 +825,19 @@ fn employee(t: &mut T) {
 }
 
 /// Every screen and dialog, to look at.
+/// Opens the keyboard for a field and checks that it does not hide that field.
+fn in_view(t: &T, label: &str) {
+    if t.has(&tr("Hide keyboard")) {
+        t.click(&tr("Hide keyboard"));
+    }
+    t.click(&format!("{} {}", tr("Keyboard"), tr(label)));
+    t.wait(200);
+    let (field, key) = (t.get(&tr(label)), t.get("1"));
+    let bottom = field.absolute_position().y + field.size().height;
+    assert!(bottom <= key.absolute_position().y, "{label}: {bottom} {}", key.absolute_position().y);
+    assert!(field.absolute_position().y >= 0., "{label}");
+}
+
 fn gallery(t: &mut T, language: &str, w: u32, h: u32, theme: i32) {
     t.resize(w, h);
     t.prefix = format!("{language}-{w}-");
@@ -739,6 +853,12 @@ fn gallery(t: &mut T, language: &str, w: u32, h: u32, theme: i32) {
         escape(t);
         assert_eq!(modal(t), Modal::None, "Esc closes {name}");
     };
+    page(t, "Settings");
+    c(t, "Receipt");
+    for label in ["Shop name", "Postcode + city"] {
+        in_view(t, label);
+    }
+    t.shot("keyboard-settings");
     page(t, "Register");
     for name in ["Cola 330 ml", "Crème brûlée dessert with caramel sauce, family pack", "Apples (kg)"] {
         t.click("Snacks");
@@ -766,12 +886,16 @@ fn gallery(t: &mut T, language: &str, w: u32, h: u32, theme: i32) {
     c(t, "Parked");
     dialog(t, "parked");
     c(t, "Receipt history");
+    in_view(t, "Search by receipt number (empty = all receipts)");
+    t.shot("history-keyboard");
+    c(t, "Hide keyboard");
     t.shot("history");
     t.click_nth(&tr("View"), 1);
     dialog(t, "receipt");
     c(t, "Return");
     t.typing("2");
     t.key(Key::Return);
+    in_view(t, "Receipt number");
     dialog(t, "refund");
     t.click("Deposit");
     dialog(t, "amount");
@@ -808,6 +932,8 @@ fn gallery(t: &mut T, language: &str, w: u32, h: u32, theme: i32) {
     page(t, "Customers");
     t.shot("customers");
     t.click(&format!("{} John Doe", tr("Edit")));
+    in_view(t, "Notes");
+    in_view(t, "Name");
     dialog(t, "customer");
 
     page(t, "Reports");
@@ -832,7 +958,10 @@ fn gallery(t: &mut T, language: &str, w: u32, h: u32, theme: i32) {
     t.click(&format!("{} Emma", tr("Edit")));
     dialog(t, "user");
     c(t, "My preferences");
-    dialog(t, "preferences");
+    t.shot("preferences");
+    c(t, "Use phone as scanner");
+    assert!(s(t, |s| s.get_scan_address().contains("/scan?token=")));
+    dialog(t, "phone-scanner");
     app::with(|a| {
         a.update_checked(
             true,

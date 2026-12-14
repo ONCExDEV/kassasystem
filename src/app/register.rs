@@ -64,6 +64,7 @@ impl App {
                 let card = Card {
                     name: text(&label),
                     price: text(tr("Enter amount")),
+                    barcode: Default::default(),
                     quick: true,
                     sold_out: false,
                     strip: color("#8fa8f9"),
@@ -82,7 +83,14 @@ impl App {
                 (_, Some(c)) => color(&c.color),
                 _ => accent,
             };
-            let card = Card { name: text(&p.name), price: text(euro(p.price)), sold_out: p.sold_out(), quick: false, strip };
+            let card = Card {
+                name: text(&p.name),
+                price: text(euro(p.price)),
+                barcode: text(p.barcode.as_deref().unwrap_or_default()),
+                sold_out: p.sold_out(),
+                quick: false,
+                strip,
+            };
             cards.push((CardKind::Product(p.id), card));
         }
         let empty = cards.len() == before;
@@ -240,6 +248,43 @@ impl App {
             None => self.toast(trf("Unknown barcode: {0}", &[code])),
         }
         Ok(())
+    }
+
+    /// A barcode from a phone that is used as the scanner.
+    pub(super) fn phone_scan(&mut self, code: &str) -> crate::server::Scanned {
+        let mut now = (Stage::Setup, Modal::None, false);
+        self.set(|s| now = (s.get_stage(), s.get_modal(), !s.get_question().is_empty() || !s.get_busy().is_empty()));
+        if now.0 != Stage::Main {
+            return Err((409, tr("Open the register first")));
+        }
+        // Somebody may be paying: the cart must not change under their hands.
+        if now.1 != Modal::None || now.2 {
+            return Err((409, tr("Close the window that is open on the register first")));
+        }
+        // With or without the leading zero of a UPC code.
+        let mut spellings = vec![code.to_string()];
+        if code.bytes().all(|b| b.is_ascii_digit()) {
+            match code.len() {
+                13 if code.starts_with('0') => spellings.push(code[1..].to_string()),
+                12 => spellings.push(format!("0{code}")),
+                _ => {}
+            }
+        }
+        for code in spellings.iter().filter(|c| !c.is_empty()) {
+            let found = self.db.lock().product_by_barcode(code).map_err(|e| (500, e))?;
+            if let Some(p) = found {
+                self.add(&p);
+                self.toast(trf("{0} added", &[&p.name]));
+                return Ok(json!({
+                    "name": p.name,
+                    "price": p.price,
+                    "barcode": p.barcode,
+                    "quantity": self.cart[self.line].quantity,
+                    "total": self.totals().total,
+                }));
+            }
+        }
+        Err((404, trf("Unknown barcode: {0}", &[code])))
     }
 
     pub(super) fn confirm_amount(&mut self) -> Res<()> {

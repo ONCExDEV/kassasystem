@@ -213,6 +213,28 @@ fn deleting_cleans_up_links() {
 }
 
 #[test]
+fn only_allowed_people_scan_with_a_phone() {
+    let t = Temp::new();
+    let db = Db::open(&t.0).unwrap();
+    let admin = db.create_admin("1234", 4).unwrap();
+    let ann = db.save_user(0, "Ann", "1111", 4, true).unwrap();
+    let (a, b) = (db.scan_token(admin.id).unwrap(), db.scan_token(ann).unwrap());
+    assert!(a != b && db.scan_token(ann).unwrap() == b);
+    assert!(db.is_scan_token(&a) && !db.is_scan_token(&b) && !db.is_scan_token(""));
+    assert!(!db.is_scan_token(&db.sync_token().unwrap()));
+    db.save_settings(&[(&format!("user_{ann}_phone_scan"), "1")]).unwrap();
+    assert!(db.is_scan_token(&b));
+    db.save_user(ann, "Ann", "", 4, false).unwrap(); // not active any more
+    assert!(!db.is_scan_token(&b));
+    db.save_user(ann, "Ann", "", 4, true).unwrap();
+    db.new_sync_token().unwrap(); // disconnects every phone
+    assert!(!db.is_scan_token(&a) && !db.is_scan_token(&b));
+    assert!(db.may_phone_scan(&db.users().unwrap()[0]));
+    db.delete_user(ann).unwrap();
+    assert!(!db.settings().keys().any(|k| k.starts_with(&format!("user_{ann}_"))));
+}
+
+#[test]
 fn staff_rules() {
     let t = Temp::new();
     let db = Db::open(&t.0).unwrap();

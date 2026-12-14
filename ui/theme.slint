@@ -100,6 +100,20 @@ export global Theme {
 export global Screen {
     in-out property <length> width;
     in-out property <length> height;
+
+    /// The keyboard on the screen is showing, and what the field wants from it.
+    in-out property <bool> keyboard;
+    in-out property <bool> keyboard-numeric;
+    in-out property <bool> keyboard-digits;
+    /// What it takes from the bottom of the window.
+    out property <length> keyboard-height: !keyboard ? 0px : height < 720px ? 270px : 310px;
+    /// Where the field is that should stay in view.
+    in-out property <length> field-top;
+    in-out property <int> field-wish;
+    /// How far to scroll to get that field between these two heights.
+    public pure function field-off(top: length, bottom: length) -> length {
+        return field-top + 60px > bottom ? bottom - field-top - 60px : field-top - 34px < top ? top - field-top + 34px : 0px;
+    }
 }
 
 export global Icons {
@@ -112,6 +126,7 @@ export global Icons {
     out property <string> logout: "M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4 M16 17l5-5-5-5 M21 12H9";
     out property <string> pencil: "M12 20h9 M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z";
     out property <string> close: "M6 6l12 12M18 6L6 18";
+    out property <string> keyboard: "M2 6h20v12H2z M6 10h.01M10 10h.01M14 10h.01M18 10h.01M7 14h10";
     out property <string> check: "M5 12.5l5 5L20 7";
     out property <string> down: "M6 9l6 6 6-6";
     out property <string> left: "M15 6l-6 6 6 6";

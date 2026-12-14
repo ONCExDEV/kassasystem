@@ -2,7 +2,7 @@
 // barcode scanner keeps typing into the scan field.
 import { ListView } from "std-widgets.slint";
 import { Theme, Screen, Icons } from "theme.slint";
-import { Act, Logic, Line, State } from "logic.slint";
+import { Act, Logic, Line, State, Modal } from "logic.slint";
 
 export component Icon inherits Rectangle {
     in property <string> path;
@@ -141,6 +141,10 @@ export component TextField inherits Rectangle {
     /// 0 = no limit
     in property <int> max-length: 0;
     in property <bool> digits-only;
+    /// Mostly numbers: the keyboard on the screen starts with those.
+    in property <bool> numeric;
+    property <bool> typable: enabled && !read-only;
+    property <length> room: typable ? 36px : 12px; // for the keyboard button
     out property <bool> focused: input.has-focus;
     callback edited(string);
     callback accepted(string);
@@ -164,7 +168,7 @@ export component TextField inherits Rectangle {
     }
     Text {
         x: 12px;
-        width: parent.width - 24px;
+        width: parent.width - 12px - root.room;
         height: parent.height;
         visible: input.text == "";
         text: root.placeholder;
@@ -174,9 +178,48 @@ export component TextField inherits Rectangle {
         horizontal-alignment: root.centered ? center : left;
         overflow: elide;
     }
+    if root.typable: Rectangle {
+        x: parent.width - self.width;
+        width: 36px;
+        accessible-role: button;
+        accessible-label: @tr("Keyboard") + " " + input.accessible-label;
+        accessible-action-default => { root.toggle-keyboard(); }
+        Icon {
+            x: 7px;
+            y: (parent.height - self.height) / 2;
+            size: 20px;
+            path: Icons.keyboard;
+            tint: key-area.has-hover || (Screen.keyboard && input.has-focus) ? Theme.accent : Theme.muted;
+        }
+        key-area := TouchArea { mouse-cursor: pointer; clicked => { root.toggle-keyboard(); } }
+    }
+    function toggle-keyboard() {
+        if (Screen.keyboard && input.has-focus) {
+            Screen.keyboard = false;
+        } else {
+            input.focus();
+            root.use-keyboard();
+            Screen.keyboard = true;
+        }
+    }
+    function use-keyboard() {
+        Screen.keyboard-numeric = root.numeric;
+        Screen.keyboard-digits = root.digits-only;
+        place.running = true;
+    }
+    // A moment later, when everything has made room for the keyboard.
+    place := Timer {
+        interval: 30ms;
+        running: false;
+        triggered => {
+            self.running = false;
+            Screen.field-top = root.absolute-position.y;
+            Screen.field-wish += 1;
+        }
+    }
     Rectangle {
         x: 12px;
-        width: parent.width - 24px;
+        width: parent.width - 12px - root.room;
         height: parent.height;
         clip: true;
         input := TextInput {
@@ -210,7 +253,12 @@ export component TextField inherits Rectangle {
                 root.edited(self.text);
             }
             accepted => { root.accepted(self.text); }
-            changed has-focus => { if (self.has-focus) { self.select-all(); } }
+            changed has-focus => {
+                if (self.has-focus) {
+                    self.select-all();
+                    if (Screen.keyboard) { root.use-keyboard(); }
+                }
+            }
         }
     }
     Timer {
@@ -346,6 +394,12 @@ export component Scroll inherits Rectangle {
     vertical-stretch: 1;
     horizontal-stretch: 1;
     min-height: 60px;
+    property <int> field-wish: Screen.field-wish;
+    changed field-wish => {
+        if (State.modal == Modal.none) {
+            flick.content-y = clamp(flick.content-y + Screen.field-off(flick.absolute-position.y, flick.absolute-position.y + flick.height), flick.height - flick.content-height, 0px);
+        }
+    }
     flick := Flickable {
         width: parent.width;
         height: parent.height;
@@ -937,9 +991,9 @@ export component Dialog inherits Rectangle {
     TouchArea { clicked => { if (root.closable) { root.escape(); } } }
     Rectangle {
         x: (parent.width - self.width) / 2;
-        y: (parent.height - self.height) / 2;
+        y: (parent.height - Screen.keyboard-height - self.height) / 2;
         width: min(root.dialog-width, parent.width - 24px);
-        height: min(inner.preferred-height, parent.height - 24px);
+        height: min(inner.preferred-height, parent.height - Screen.keyboard-height - 24px);
         background: Theme.panel;
         border-radius: 14px;
         border-width: 1px;
@@ -984,6 +1038,12 @@ export component Dialog inherits Rectangle {
         }
     }
     init => { keys.focus(); }
+    property <int> field-wish: Screen.field-wish;
+    changed field-wish => {
+        flick.content-y = clamp(flick.content-y + Screen.field-off(flick.absolute-position.y, flick.absolute-position.y + flick.height), flick.height - flick.content-height, 0px);
+    }
+    property <bool> no-field: keys.has-focus;
+    changed no-field => { if (no-field) { Screen.keyboard = false; } }
     // A question or file dialog on top took the keyboard; take it back.
     in property <bool> is-question;
     property <int> wish: State.focus-scan;

@@ -9,10 +9,10 @@
 <link rel="apple-touch-icon" href="icon.png">
 <link rel="stylesheet" href="css/mobile.css">
 </head>
-<body data-version="{version}" data-authority="{authority}">
+<body data-version="{version}" data-authority="{authority}" data-app="{app}">
 
 <div class="topbar">
-  <h1>KASSA</h1>
+  <h1>KASSA<span class="only-scan"> Scan</span></h1>
   <div><span class="conn-dot" id="conn-dot"></span><span id="conn-label" style="font-size:13px; color:var(--text-muted)">connecting...</span></div>
 </div>
 
@@ -20,8 +20,14 @@
 
     <section class="view" id="view-token-gate">
     <div class="card token-gate">
+      <div class="only-products">
       <p>This phone is not paired yet.</p>
       <p style="color:var(--text-muted); font-size:14px">On the register, go to <strong>Settings &rarr; Advanced &rarr; Phone app</strong> and scan the QR code again.</p>
+      </div>
+      <div class="only-scan">
+        <p>This phone may not scan for the register.</p>
+        <p style="color:var(--text-muted); font-size:14px">On the register, tap the button below your name and choose Use phone as scanner. Is that missing? Then ask the administrator.</p>
+      </div>
     </div>
   </section>
 
@@ -50,7 +56,8 @@
         <div class="scan-result-price" id="result-price"></div>
       </div>
       <div class="scan-result-session" id="result-session"></div>
-      <div class="scan-result-buttons">
+      <button class="btn-primary only-scan" id="btn-one-more">+1 of this product</button>
+      <div class="scan-result-buttons only-products">
         <button class="btn-secondary" id="btn-result-detail">Details</button>
         <button class="btn-secondary" id="btn-result-edit">Edit</button>
       </div>
@@ -60,9 +67,9 @@
       <input type="text" id="manual-barcode" placeholder="Or type a barcode" inputmode="numeric">
       <button class="btn-secondary" id="btn-manual-lookup">Search</button>
     </div>
-    <button class="btn-link" id="btn-new-product-direct">Add manually (without barcode)</button>
+    <button class="btn-link only-products" id="btn-new-product-direct">Add manually (without barcode)</button>
 
-    <div class="card session-bar">
+    <div class="card session-bar only-products">
       <div class="session-info" id="session-info">No active session</div>
       <div class="session-name-row" id="session-name-row" style="display:none">
         <input type="text" id="session-name-input" placeholder="Name for this session">
@@ -75,6 +82,7 @@
       </div>
       <button class="btn-link" id="btn-session-browse">Find old sessions</button>
     </div>
+    <button class="btn-link only-products" id="btn-scan-app">Use as scanner for the register</button>
     <button class="btn-link" id="btn-phone-setup">Stop the warnings and camera questions</button>
   </section>
 

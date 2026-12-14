@@ -311,8 +311,10 @@ impl App {
         let u = u.unwrap_or(User { active: true, pincode_length: 4, ..Default::default() });
         let (theme, cursor) = self.preferences(id);
         let no_pin = !self.setting(&format!("user_{id}_no_pin")).is_empty();
+        let phone_scan = self.setting(&format!("user_{id}_phone_scan")) == "1";
         self.form(|f| {
             f.set_no_pin(no_pin);
+            f.set_phone_scan(phone_scan);
             f.set_theme(theme);
             f.set_cursor(cursor);
             f.set_existing(existing);
@@ -365,6 +367,14 @@ impl App {
         if state != before {
             self.save_settings(&[(&key(id), state)])?;
         }
+        let mut phone_scan = false;
+        self.form(|f| phone_scan = f.get_phone_scan() && !v.4);
+        let key = format!("user_{id}_phone_scan");
+        if phone_scan != (self.setting(&key) == "1") {
+            self.save_settings(&[(&key, if phone_scan { "1" } else { "0" })])?;
+        }
+        // A phone that may no longer scan loses its connection.
+        self.hub.tell_phones("access", serde_json::Value::Null);
         let mut own = (0, 0);
         self.form(|f| own = (f.get_theme(), f.get_cursor()));
         if own != self.preferences(id) {
@@ -381,6 +391,7 @@ impl App {
         let id = self.editing;
         self.ask(&tr("Delete this employee?"), &tr("Delete"), true, move |a| {
             a.db.lock().delete_user(id)?;
+            a.hub.tell_phones("access", serde_json::Value::Null);
             a.close_modal();
             a.show_staff()
         });
@@ -602,18 +613,41 @@ impl App {
 
     // ---------- phone app ----------
 
-    fn show_phone(&mut self) -> Res<()> {
-        let token = self.db.lock().sync_token()?;
+    /// The address of a page for phones, and its QR code.
+    fn phone_link(&self, page: &str, token: &str) -> (String, slint::Image) {
         let port = if self.fake.is_some() { Some(3939) } else { self.port };
         let ip = if self.fake.is_some() { "192.168.1.20".into() } else { crate::server::local_ip().to_string() };
-        let (address, qr) = match port {
+        match port {
             Some(port) => {
-                let address = format!("https://{ip}:{port}/?token={token}");
+                let address = format!("https://{ip}:{port}/{page}?token={token}");
                 let qr = qr_image(&address);
                 (address, qr)
             }
             None => (tr("Phone server is not running"), slint::Image::default()),
+        }
+    }
+
+    pub(super) fn open_phone_scanner(&mut self) -> Res<()> {
+        let Some(user) = self.user.clone() else { return Ok(()) };
+        let token = {
+            let db = self.db.lock();
+            if !db.may_phone_scan(&user) {
+                return Err(tr("The administrator has not allowed this for you"));
+            }
+            db.scan_token(user.id)?
         };
+        let (address, qr) = self.phone_link("scan", &token);
+        self.set(|s| {
+            s.set_scan_address(text(address));
+            s.set_scan_qr(qr);
+        });
+        self.open(Modal::PhoneScanner);
+        Ok(())
+    }
+
+    fn show_phone(&mut self) -> Res<()> {
+        let token = self.db.lock().sync_token()?;
+        let (address, qr) = self.phone_link("", &token);
         self.set(|s| {
             s.set_phone_address(text(address));
             s.set_qr(qr);
@@ -637,6 +671,7 @@ impl App {
         self.ask(&question, &tr("Continue"), false, |a| {
             a.db.lock().new_sync_token()?;
             a.settings = a.db.lock().settings();
+            a.hub.tell_phones("access", serde_json::Value::Null);
             a.show_phone()?;
             a.toast(tr("New token made; connect your phones again"));
             Ok(())

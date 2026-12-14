@@ -8,7 +8,7 @@ use crate::db::{e2s, Db, Res, SharedDb};
 use crate::i18n::{language, tr};
 use axum::extract::ws::{Message, WebSocket, WebSocketUpgrade};
 use axum::extract::{Path, Query, Request, State};
-use axum::http::{header, StatusCode};
+use axum::http::{header, HeaderMap, StatusCode};
 use axum::middleware::{from_fn_with_state, Next};
 use axum::response::{Html, IntoResponse, Response};
 use axum::routing::{get, post, put};
@@ -17,20 +17,27 @@ use serde_json::{json, Value};
 use std::collections::HashMap;
 use std::net::{IpAddr, Ipv4Addr, SocketAddr, TcpListener, UdpSocket};
 use std::sync::Arc;
-use tokio::sync::broadcast;
+use tokio::sync::{broadcast, oneshot};
 
 const DEFAULT_PORT: u16 = 3939;
+
+/// Answer to a barcode from a phone: the product, or a status with the reason.
+pub type Scanned = Result<Value, (u16, String)>;
 
 /// Tells phones and the interface that something changed.
 #[derive(Clone)]
 pub struct Hub {
     tx: broadcast::Sender<String>,
     ui: Arc<dyn Fn(&'static str) + Send + Sync>,
+    scan: Arc<dyn Fn(String, oneshot::Sender<Scanned>) + Send + Sync>,
 }
 
 impl Hub {
-    pub fn new(ui: impl Fn(&'static str) + Send + Sync + 'static) -> Self {
-        Hub { tx: broadcast::channel(64).0, ui: Arc::new(ui) }
+    pub fn new(
+        ui: impl Fn(&'static str) + Send + Sync + 'static,
+        scan: impl Fn(String, oneshot::Sender<Scanned>) + Send + Sync + 'static,
+    ) -> Self {
+        Hub { tx: broadcast::channel(64).0, ui: Arc::new(ui), scan: Arc::new(scan) }
     }
 
     /// Changes made on this computer.
@@ -184,6 +191,8 @@ fn router(app: App) -> Router {
     Router::new()
         .route("/", get(index))
         .route("/index.html", get(index))
+        .route("/scan", get(|State(a): State<App>| async move { page(&a, "scan") }))
+        .route("/api/scan", get(scan_check).post(scan))
         .route("/css/mobile.css", file!("text/css", "css/mobile.css"))
         .route("/js/mobile.js", file!("text/javascript", "js/mobile.js"))
         .route("/js/scanner.js", file!("text/javascript", "js/scanner.js"))
@@ -209,10 +218,11 @@ async fn scanner() -> impl IntoResponse {
 /// phones give it a storage of its own.
 async fn manifest(Query(q): Query<HashMap<String, String>>) -> Json<Value> {
     let token = q.get("token").filter(|t| t.chars().all(|c| c.is_ascii_alphanumeric())).cloned().unwrap_or_default();
+    let (name, path) = if q.get("app").is_some_and(|a| a == "scan") { ("KASSA Scan", "/scan") } else { ("KASSA", "/") };
     Json(json!({
-        "name": "KASSA",
-        "short_name": "KASSA",
-        "start_url": if token.is_empty() { "/".to_string() } else { format!("/?token={token}") },
+        "name": name,
+        "short_name": name,
+        "start_url": if token.is_empty() { path.to_string() } else { format!("{path}?token={token}") },
         // In the browser itself: there the phone remembers the camera permission.
         "display": "browser",
         "background_color": "#f5f6f9",
@@ -239,10 +249,50 @@ async fn hello(State(a): State<App>) -> impl IntoResponse {
     (headers, Json(json!({ "name": a.authority.name() })))
 }
 
+#[derive(Clone, Copy, PartialEq)]
+enum Access {
+    /// Sees and changes products.
+    All,
+    /// Only sends barcodes to the register.
+    Scan,
+}
+
+fn access(db: &SharedDb, token: &str) -> Option<Access> {
+    let db = db.lock();
+    if !token.is_empty() && db.sync_token().ok().as_deref() == Some(token) {
+        Some(Access::All)
+    } else {
+        db.is_scan_token(token).then_some(Access::Scan)
+    }
+}
+
+fn bearer(headers: &HeaderMap) -> &str {
+    headers.get(header::AUTHORIZATION).and_then(|h| h.to_str().ok()).and_then(|h| h.strip_prefix("Bearer ")).unwrap_or("")
+}
+
+/// Lets the scan app find out whether it may scan.
+async fn scan_check(State(a): State<App>, headers: HeaderMap) -> Api {
+    match access(&a.db, bearer(&headers)) {
+        Some(_) => out(json!({ "ok": true })),
+        None => Err(ApiError(StatusCode::UNAUTHORIZED, tr("Invalid or missing token"))),
+    }
+}
+
+/// A barcode for the cart of the register.
+async fn scan(State(a): State<App>, headers: HeaderMap, Json(body): Json<Value>) -> Api {
+    let _ = scan_check(State(a.clone()), headers).await?;
+    let code = body.get("code").and_then(Value::as_str).unwrap_or("").trim().to_string();
+    let (tx, rx) = oneshot::channel();
+    (a.hub.scan)(code, tx);
+    match tokio::time::timeout(std::time::Duration::from_secs(5), rx).await {
+        Ok(Ok(Ok(v))) => out(v),
+        Ok(Ok(Err((status, e)))) => Err(ApiError(StatusCode::from_u16(status).unwrap_or(StatusCode::BAD_REQUEST), e)),
+        _ => Err(ApiError(StatusCode::SERVICE_UNAVAILABLE, tr("The register does not answer"))),
+    }
+}
+
 async fn auth(State(a): State<App>, req: Request, next: Next) -> Response {
-    let given = req.headers().get(header::AUTHORIZATION).and_then(|h| h.to_str().ok()).and_then(|h| h.strip_prefix("Bearer "));
-    let token = a.db.lock().sync_token().ok();
-    if given.is_none() || given != token.as_deref() {
+    if access(&a.db, bearer(req.headers())) != Some(Access::All) {
         return ApiError(StatusCode::UNAUTHORIZED, tr("Invalid or missing token")).into_response();
     }
     next.run(req).await
@@ -257,28 +307,33 @@ async fn index(
     match ws {
         Ok(ws) => {
             let token = q.get("token").cloned().unwrap_or_default();
-            if a.db.lock().sync_token().ok().as_deref() != Some(&token) {
-                return StatusCode::UNAUTHORIZED.into_response();
-            }
-            ws.on_upgrade(move |s| live(s, a, token))
+            let Some(kind) = access(&a.db, &token) else { return StatusCode::UNAUTHORIZED.into_response() };
+            ws.on_upgrade(move |s| live(s, a, token, kind))
         }
-        Err(_) => {
-            let page = include_str!("../mobile/index.html").replace("<html lang=\"en\">", &format!("<html lang=\"{}\">", language()))
-                .replace("{version}", crate::update::VERSION)
-                .replace("{authority}", &a.authority.name());
-            ([(header::CACHE_CONTROL, "no-cache")], Html(page)).into_response()
-        }
+        Err(_) => page(&a, "products"),
     }
 }
 
-async fn live(mut socket: WebSocket, a: App, token: String) {
+/// `name` is "products" for the whole app or "scan" for only the scanner.
+fn page(a: &App, name: &str) -> Response {
+    let page = include_str!("../mobile/index.html")
+        .replace("<html lang=\"en\">", &format!("<html lang=\"{}\">", language()))
+        .replace("{app}", name)
+        .replace("{version}", crate::update::VERSION)
+        .replace("{authority}", &a.authority.name());
+    ([(header::CACHE_CONTROL, "no-cache")], Html(page)).into_response()
+}
+
+async fn live(mut socket: WebSocket, a: App, token: String, kind: Access) {
     let mut rx = a.hub.tx.subscribe();
     loop {
         tokio::select! {
             change = rx.recv() => {
                 // A renewed token disconnects phones that were paired before.
-                let valid = a.db.lock().sync_token().ok().as_deref() == Some(&token);
+                let valid = access(&a.db, &token) == Some(kind);
                 match change {
+                    // The scan app gets no data, only a line that stays open.
+                    Ok(_) if valid && kind == Access::Scan => {}
                     Ok(text) if valid => if socket.send(Message::Text(text.into())).await.is_err() { break },
                     Err(broadcast::error::RecvError::Lagged(_)) if valid => {}
                     _ => break,

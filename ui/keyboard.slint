@@ -1,0 +1,187 @@
+// Keyboard on the screen, for touch screens. What is pressed goes to the field
+// that has the text cursor, like from a real keyboard.
+import { Theme, Screen, Icons } from "theme.slint";
+import { Logic } from "logic.slint";
+import { Icon } from "widgets.slint";
+
+component Keycap inherits Rectangle {
+    in property <string> text;
+    in property <string> label: text;
+    in property <string> icon;
+    in property <float> wide: 1;
+    in property <bool> strong;
+    in property <bool> repeats;
+    /// Directly when the finger comes down, so fast typing works.
+    callback pressed;
+    /// When the finger is lifted, for keys that make something disappear.
+    callback clicked;
+    property <int> held;
+    horizontal-stretch: wide;
+    min-width: 20px;
+    preferred-width: 40px * wide;
+    border-radius: 8px;
+    border-width: 1px;
+    border-color: strong ? Theme.accent : Theme.border;
+    background: area.pressed ? Theme.accent : strong ? Theme.accent-soft : Theme.raised;
+    accessible-role: button;
+    accessible-label: label;
+    accessible-action-default => { root.pressed(); root.clicked(); }
+    if root.icon == "": Text {
+        width: parent.width;
+        height: parent.height;
+        text: root.text;
+        color: area.pressed ? Theme.on-accent : Theme.text;
+        font-size: root.text.character-count > 1 ? 15px : 20px;
+        font-weight: 500;
+        horizontal-alignment: center;
+        vertical-alignment: center;
+    }
+    if root.icon != "": Icon {
+        x: (parent.width - self.width) / 2;
+        y: (parent.height - self.height) / 2;
+        path: root.icon;
+        size: 22px;
+        tint: area.pressed ? Theme.on-accent : Theme.text;
+    }
+    area := TouchArea {
+        mouse-cursor: pointer;
+        pointer-event(e) => { if (e.kind == PointerEventKind.down) { root.held = 0; root.pressed(); } }
+        clicked => { root.clicked(); }
+    }
+    Timer {
+        interval: 80ms;
+        running: root.repeats && area.pressed;
+        triggered => { root.held += 1; if (root.held > 5) { root.pressed(); } }
+    }
+}
+
+component Letter inherits Keycap {
+    in property <string> key;
+    pressed => { Logic.key(self.key); }
+    text: key;
+}
+
+component Erase inherits Keycap {
+    label: @tr("Erase");
+    icon: Icons.backspace;
+    repeats: true;
+    pressed => { Logic.key(Key.Backspace); }
+}
+
+component Enter inherits Keycap {
+    text: "Enter";
+    strong: true;
+    clicked => { Logic.key(Key.Return); }
+}
+
+component Hide inherits Keycap {
+    label: @tr("Hide keyboard");
+    icon: Icons.down;
+    clicked => { Screen.keyboard = false; }
+}
+
+export component Keyboard inherits Rectangle {
+    /// 0 letters, 1 signs, 2 numbers
+    property <int> mode;
+    /// 0 off, 1 for one letter, 2 until it is pressed again
+    property <int> shift;
+    property <int> kind: Screen.keyboard-digits ? 2 : Screen.keyboard-numeric ? 1 : 0;
+    changed kind => { root.mode = root.kind > 0 ? 2 : 0; }
+    init => { root.mode = root.kind > 0 ? 2 : 0; }
+    function letter(k: string) {
+        Logic.key(root.shift > 0 ? k.to-uppercase() : k);
+        if (root.shift == 1) { root.shift = 0; }
+    }
+    property <length> gap: 6px;
+    property <length> board: root.mode == 2 ? min(root.width, 440px) : min(root.width, 980px);
+
+    Rectangle {
+        x: (parent.width - self.width) / 2;
+        width: root.board;
+        background: Theme.surface;
+        border-width: 1px;
+        border-color: Theme.border;
+        border-top-left-radius: 14px;
+        border-top-right-radius: 14px;
+        // Nothing next to a key takes the text cursor away.
+        TouchArea { }
+
+        if root.mode != 2: VerticalLayout {
+            padding: 8px;
+            spacing: root.gap;
+            HorizontalLayout {
+                spacing: root.gap;
+                for k in ["1", "2", "3", "4", "5", "6", "7", "8", "9", "0"]: Letter { key: k; }
+                Erase { wide: 1.4; }
+            }
+            HorizontalLayout {
+                spacing: root.gap;
+                for k in root.mode == 0 ? ["q", "w", "e", "r", "t", "y", "u", "i", "o", "p"] : ["@", "#", "€", "%", "&", "*", "(", ")", "+", "="]: Keycap {
+                    text: root.shift > 0 ? k.to-uppercase() : k;
+                    pressed => { root.letter(k); }
+                }
+            }
+            HorizontalLayout {
+                spacing: root.gap;
+                for k in root.mode == 0 ? ["a", "s", "d", "f", "g", "h", "j", "k", "l"] : ["é", "ë", "è", "ê", "ï", "ö", "ü", "ç", "ñ"]: Keycap {
+                    text: root.shift > 0 ? k.to-uppercase() : k;
+                    pressed => { root.letter(k); }
+                }
+                Enter { wide: 1.8; }
+            }
+            HorizontalLayout {
+                spacing: root.gap;
+                Keycap {
+                    wide: 1.4;
+                    text: root.shift == 2 ? "⇪" : "⇧";
+                    label: @tr("Capital letters");
+                    strong: root.shift > 0;
+                    pressed => { root.shift = root.shift == 2 ? 0 : root.shift + 1; }
+                }
+                for k in root.mode == 0 ? ["z", "x", "c", "v", "b", "n", "m", ",", ".", "-"] : ["/", "\\", ":", ";", "!", "?", "'", "\"", "_", "-"]: Keycap {
+                    text: root.shift > 0 ? k.to-uppercase() : k;
+                    pressed => { root.letter(k); }
+                }
+            }
+            HorizontalLayout {
+                spacing: root.gap;
+                Keycap { wide: 1.4; text: root.mode == 0 ? "#+é" : "abc"; clicked => { root.mode = root.mode == 0 ? 1 : 0; } }
+                Keycap { wide: 1.4; text: "123"; clicked => { root.mode = 2; } }
+                Letter { key: "@"; }
+                Keycap { wide: 5; label: @tr("Space"); text: " "; pressed => { Logic.key(" "); } }
+                Letter { key: "."; }
+                Hide { wide: 1.4; }
+            }
+        }
+
+        if root.mode == 2: VerticalLayout {
+            padding: 8px;
+            spacing: root.gap;
+            HorizontalLayout {
+                spacing: root.gap;
+                for k in ["1", "2", "3"]: Letter { key: k; }
+                Erase { }
+            }
+            HorizontalLayout {
+                spacing: root.gap;
+                for k in ["4", "5", "6"]: Letter { key: k; }
+                if !Screen.keyboard-digits: Letter { key: ","; }
+                if Screen.keyboard-digits: Rectangle { horizontal-stretch: 1; min-width: 20px; preferred-width: 40px; }
+            }
+            HorizontalLayout {
+                spacing: root.gap;
+                for k in ["7", "8", "9"]: Letter { key: k; }
+                Hide { }
+            }
+            HorizontalLayout {
+                spacing: root.gap;
+                if !Screen.keyboard-digits: Keycap { text: "abc"; clicked => { root.mode = 0; } }
+                if Screen.keyboard-digits: Rectangle { horizontal-stretch: 1; min-width: 20px; preferred-width: 40px; }
+                Letter { key: "0"; }
+                if !Screen.keyboard-digits: Letter { key: "-"; }
+                if Screen.keyboard-digits: Rectangle { horizontal-stretch: 1; min-width: 20px; preferred-width: 40px; }
+                Enter { }
+            }
+        }
+    }
+}

@@ -431,6 +431,7 @@ impl App {
                 self.open(Modal::Preferences);
                 Ok(())
             }
+            Act::OpenPhoneScanner => self.open_phone_scanner(),
             Act::SetCursor => self.set_cursor(id as i32),
             Act::SaveSkipLogin => self.save_skip_login(),
             Act::SaveCustomersSetting => self.save_customers_setting(),
@@ -509,7 +510,7 @@ impl App {
             Modal::ShiftClose => self.close_shift(),
             Modal::User => self.save_user(),
             Modal::Quantity => self.confirm_quantity(),
-            Modal::Preferences => {
+            Modal::Preferences | Modal::PhoneScanner => {
                 self.close_modal();
                 Ok(())
             }
@@ -718,6 +719,13 @@ fn connect_helpers(ui: &ui::App) {
     logic.on_say(|act, id, value| {
         with(move |a| a.say(act, id, &value));
     });
+    let window = ui.as_weak();
+    logic.on_key(move |text| {
+        if let Some(ui) = window.upgrade() {
+            ui.window().dispatch_event(slint::platform::WindowEvent::KeyPressed { text: text.clone() });
+            ui.window().dispatch_event(slint::platform::WindowEvent::KeyReleased { text });
+        }
+    });
     logic.on_digits(|s, max| {
         let max = if max > 0 { max as usize } else { usize::MAX };
         s.chars().filter(char::is_ascii_digit).take(max).collect::<String>().into()
@@ -757,6 +765,10 @@ pub fn launch(ui: &ui::App, db: SharedDb, fake: Option<Fake>) -> Res<()> {
         on_ui(move |a| {
             let r = a.synced(kind);
             a.report(r);
+        })
+    }, |code, answer| {
+        on_ui(move |a| {
+            let _ = answer.send(a.phone_scan(&code));
         })
     });
     let settings = db.lock().settings();

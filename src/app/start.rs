@@ -108,6 +108,8 @@ impl App {
             s.set_admin(self.user.as_ref().is_none_or(User::is_admin));
         });
         self.show_skip_login();
+        let may = self.user.as_ref().is_some_and(|u| self.db.lock().may_phone_scan(u));
+        self.set(|s| s.set_may_phone_scan(may));
     }
 
     // ---------- setup ----------

@@ -256,15 +256,15 @@ export component RefundDialog inherits Standard {
                 what := Check {
                     x: 8px;
                     y: (parent.height - self.height) / 2;
-                    width: parent.width - 110px;
+                    width: parent.width - 134px;
                     text: line.title;
                     checked: line.checked;
                     toggled(on) => { Logic.act(Act.refund-check, i); }
                 }
                 TextField {
-                    x: parent.width - 90px;
+                    x: parent.width - 114px;
                     y: 5px;
-                    width: 82px;
+                    width: 106px;
                     label: @tr("Quantity") + " " + line.title;
                     centered: true;
                     enabled: line.checked;
@@ -397,7 +397,7 @@ export component ShiftCloseDialog inherits Standard {
     Hint { text: Form.info; }
     Field {
         label: @tr("Counted cash (€)");
-        Input { label: parent.label; autofocus: true; text <=> Form.amount; }
+        Input { label: parent.label; autofocus: true; numeric: true; text <=> Form.amount; }
     }
     if Form.existing: Button { text: @tr("Log out without closing"); height: 46px; clicked => { Logic.act(Act.log-out-anyway, 0); } }
     Buttons { Cancel { } Main { text: @tr("Close register"); } }
@@ -451,7 +451,7 @@ export component ProductDialog inherits Standard {
         spacing: 12px;
         Field {
             label: @tr("Price (€)");
-            Input { label: parent.label; text <=> Form.price; placeholder: "0,00"; }
+            Input { label: parent.label; numeric: true; text <=> Form.price; placeholder: "0,00"; }
         }
         Field {
             label: @tr("VAT %");
@@ -467,7 +467,7 @@ export component ProductDialog inherits Standard {
         HorizontalLayout {
             spacing: 8px;
             // No "Enter saves" here: a scanner sends Enter after the code.
-            TextField { label: @tr("Barcode"); text <=> Form.barcode; placeholder: @tr("Scan or type barcode"); }
+            TextField { label: @tr("Barcode"); numeric: true; text <=> Form.barcode; placeholder: @tr("Scan or type barcode"); }
             Button { text: @tr("Generate"); height: 42px; clicked => { Logic.act(Act.generate-barcode, 0); } }
         }
     }
@@ -475,11 +475,11 @@ export component ProductDialog inherits Standard {
         spacing: 12px;
         Field {
             label: @tr("Stock");
-            Input { label: parent.label; text <=> Form.stock; enabled: Form.track; }
+            Input { label: parent.label; numeric: true; text <=> Form.stock; enabled: Form.track; }
         }
         Field {
             label: @tr("Warn when stock is ≤");
-            Input { label: parent.label; text <=> Form.low; enabled: Form.track; placeholder: @tr("e.g. 5"); }
+            Input { label: parent.label; numeric: true; text <=> Form.low; enabled: Form.track; placeholder: @tr("e.g. 5"); }
         }
     }
     HorizontalLayout {
@@ -510,7 +510,7 @@ export component StockDialog inherits Standard {
     Hint { text: Form.info; }
     Field {
         label: @tr("Change (positive = add, negative = remove)");
-        Input { label: parent.label; autofocus: true; text <=> Form.amount; }
+        Input { label: parent.label; autofocus: true; numeric: true; text <=> Form.amount; }
     }
     Field {
         label: @tr("Reason");
@@ -576,6 +576,7 @@ export component UserDialog inherits Standard {
         }
     }
     if !Form.admin: Check { text: @tr("Active"); checked <=> Form.active; }
+    if !Form.admin: Check { text: @tr("May use a phone as scanner for the register"); checked <=> Form.phone-scan; }
     Personal {
         theme: Form.theme;
         cursor <=> Form.cursor;
@@ -595,6 +596,7 @@ export component PreferencesDialog inherits Standard {
         theme-chosen(i) => { Logic.act(Act.set-theme, i); }
         cursor-chosen(i) => { Logic.act(Act.set-cursor, i); }
     }
+    if State.may-phone-scan: Button { text: @tr("Use phone as scanner"); height: 46px; clicked => { Logic.act(Act.open-phone-scanner, 0); } }
     Buttons { Main { text: @tr("Done"); } }
 }
 
@@ -654,7 +656,7 @@ export component LabelsDialog inherits Standard {
                 }
                 Text {
                     x: line.kind == 0 ? 42px : line.kind == 1 ? (line.group != 0 ? 70px : 62px) : 14px;
-                    width: parent.width - self.x - (line.kind == 1 ? 100px : line.kind == 0 ? 60px : 14px);
+                    width: parent.width - self.x - (line.kind == 1 ? 132px : line.kind == 0 ? 60px : 14px);
                     height: parent.height;
                     text: line.title + (line.sub != "" ? "  (" + line.sub + ")" : "");
                     color: line.kind >= 2 ? Theme.muted : Theme.text;
@@ -671,9 +673,9 @@ export component LabelsDialog inherits Standard {
                     clicked => { Logic.act(Act.label-fold, i); }
                 }
                 if line.kind == 1: TextField {
-                    x: parent.width - 88px;
+                    x: parent.width - 120px;
                     y: 4px;
-                    width: 66px;
+                    width: 98px;
                     height: 32px;
                     centered: true;
                     digits-only: true;
@@ -757,4 +759,25 @@ export component QuantityDialog inherits Standard {
     AmountBox { text: "× " + State.amount; }
     NumPad { key(k) => { Logic.say(Act.typed, 0, k); } }
     Buttons { Cancel { } Main { text: @tr("Apply"); } }
+}
+
+/// The QR code of the scan app, for who is logged in.
+export component PhoneScannerDialog inherits Standard {
+    title: @tr("Use phone as scanner");
+    Hint { text: @tr("Scan this QR code with your phone (on the same Wi-Fi network). What you scan with the phone then goes straight into the cart of this register."); }
+    HorizontalLayout {
+        alignment: center;
+        Rectangle {
+            width: 210px;
+            height: 210px;
+            border-radius: 8px;
+            border-width: 1px;
+            border-color: Theme.border;
+            background: white;
+            Image { x: 5px; y: 5px; width: 200px; height: 200px; source: State.scan-qr; image-rendering: pixelated; }
+        }
+    }
+    Field { label: @tr("Address"); TextField { label: parent.label; read-only: true; text: State.scan-address; } }
+    Hint { text: @tr("This code is yours. The phone can only scan for the register, not change products."); font-size: 13px; }
+    Buttons { Main { text: @tr("Done"); } }
 }

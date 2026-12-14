@@ -283,17 +283,50 @@ impl Db {
     pub fn sync_token(&self) -> Res<String> {
         match self.setting("mobile_sync_token").filter(|t| !t.is_empty()) {
             Some(t) => Ok(t),
-            None => self.new_sync_token(),
+            None => {
+                let token = random_token()?;
+                self.save_settings(&[("mobile_sync_token", &token)])?;
+                Ok(token)
+            }
         }
     }
 
     pub fn new_sync_token(&self) -> Res<String> {
-        let mut raw = [0u8; 16];
-        getrandom::fill(&mut raw).map_err(e2s)?;
-        let token: String = raw.iter().map(|b| format!("{b:02x}")).collect();
+        let token = random_token()?;
         self.save_settings(&[("mobile_sync_token", &token)])?;
+        // Phones that only scan are disconnected too.
+        self.conn().execute("DELETE FROM settings WHERE key LIKE 'user\\_%\\_scan\\_token' ESCAPE '\\'", []).map_err(e2s)?;
         Ok(token)
     }
+
+    /// What a phone of this person uses to scan for the register.
+    pub fn scan_token(&self, user: i64) -> Res<String> {
+        let key = format!("user_{user}_scan_token");
+        if let Some(t) = self.setting(&key).filter(|t| !t.is_empty()) {
+            return Ok(t);
+        }
+        let token = random_token()?;
+        self.save_settings(&[(&key, &token)])?;
+        Ok(token)
+    }
+
+    /// The administrator always; others when the administrator allows it.
+    pub fn may_phone_scan(&self, user: &crate::sales::User) -> bool {
+        user.active && (user.is_admin() || self.setting(&format!("user_{}_phone_scan", user.id)).as_deref() == Some("1"))
+    }
+
+    pub fn is_scan_token(&self, token: &str) -> bool {
+        !token.is_empty()
+            && self.users().unwrap_or_default().iter().any(|u| {
+                self.setting(&format!("user_{}_scan_token", u.id)).as_deref() == Some(token) && self.may_phone_scan(u)
+            })
+    }
+}
+
+fn random_token() -> Res<String> {
+    let mut raw = [0u8; 16];
+    getrandom::fill(&mut raw).map_err(e2s)?;
+    Ok(raw.iter().map(|b| format!("{b:02x}")).collect())
 }
 
 #[derive(Debug, Clone)]

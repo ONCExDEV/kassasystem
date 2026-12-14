@@ -48,6 +48,8 @@ also works the other way round. The old app and its data are never changed.
 - Reports with VAT breakdown, export to CSV
 - ESC/POS receipt printer, cash drawer and serial customer display
 - A phone page on the local network to scan and add products, synchronised live
+- A phone as the barcode scanner of the register
+- A keyboard on the screen for touch screens, in every text field
 - Automatic backups; export and import of everything in one file
 - Five colour themes
 
@@ -60,6 +62,11 @@ for a computer in a shop. Continue once, then tap the green bar on the page. It
 explains in a few steps how to let the phone trust this register. From then on
 the page opens without a warning at `https://kassa.local:3939`, also when the
 router gives the computer another address.
+
+A phone can also be the scanner of the register: what it scans goes straight into
+the cart. The button below your name opens *My preferences*, with the QR code for
+it. The administrator can always do this and chooses at Settings > Staff who else
+may. Such a phone can do nothing but scan.
 
 Every register makes its own certificate authority. It is limited to `.local`
 names and private network addresses, so it cannot be used to imitate real
