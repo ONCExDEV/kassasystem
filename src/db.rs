@@ -203,7 +203,9 @@ impl Db {
     /// Replaces everything by the given file. The current data is kept aside
     /// and put back if the new file turns out to be unusable.
     pub fn replace_with(&mut self, source: &Path, action: &str) -> Res<()> {
+        crate::crash::note(&format!("import: checking {} ({} bytes)", source.display(), fs::metadata(source).map_or(0, |m| m.len())));
         check_file(source)?;
+        crate::crash::note("import: file is fine, copying");
         let language = self.setting("language");
         self.audit(None, action, json!({ "file": source.to_string_lossy() }));
         let file = self.file();
@@ -216,6 +218,7 @@ impl Db {
             .map_err(e2s)
             .and_then(|_| fs::rename(&incoming, &file).map_err(e2s))
             .and_then(|_| prepare(&file));
+        crate::crash::note(&format!("import: replaced, {}", if result.is_ok() { "ok" } else { "failed" }));
         match result {
             Ok(conn) => {
                 self.conn = Some(conn);

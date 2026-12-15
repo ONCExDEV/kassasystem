@@ -477,7 +477,9 @@ impl App {
     /// Takes over the data of another file; a copy of the current data is kept.
     pub(super) fn replace_data(&mut self, file: &Path, action: &str) -> Res<()> {
         self.db.lock().replace_with(file, action)?;
+        crate::crash::note("import: showing the new data");
         self.restart()?;
+        crate::crash::note("import: done");
         self.toast(tr("The data has been loaded"));
         Ok(())
     }

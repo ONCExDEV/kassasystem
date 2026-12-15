@@ -112,7 +112,17 @@ thread_local! {
 
 /// Runs something on the app. Only on the interface thread.
 pub fn with<T: 'static>(f: impl FnOnce(&mut App) -> T + 'static) -> Option<T> {
-    APP.with(|a| a.borrow_mut().as_mut().map(f))
+    APP.with(|a| match a.try_borrow_mut() {
+        Ok(mut a) => a.as_mut().map(f),
+        // Called from inside another call: do it right after that one.
+        Err(_) => {
+            crate::crash::note("busy, doing it a moment later");
+            slint::Timer::single_shot(std::time::Duration::ZERO, move || {
+                with(f);
+            });
+            None
+        }
+    })
 }
 
 /// Same, from any thread.
@@ -264,6 +274,7 @@ impl App {
         self.set(|s| s.set_busy(text(tr("Choose a file..."))));
         crate::cursor::set(crate::cursor::ALWAYS); // the dialog of Windows is made for a mouse
         let owner = Owner::of(&self.ui());
+        crate::crash::note(&format!("file dialog: {}", dialog.title));
         std::thread::spawn(move || {
             let mut d = rfd::FileDialog::new().set_title(&dialog.title).add_filter(&dialog.kind.0, &[dialog.kind.1]);
             if !dialog.name.is_empty() {
@@ -273,6 +284,7 @@ impl App {
                 d = d.set_parent(owner);
             }
             let path = if dialog.save { d.save_file() } else { d.pick_file() };
+            crate::crash::note(&format!("file dialog closed: {}", if path.is_some() { "file chosen" } else { "nothing chosen" }));
             on_ui(move |a| {
                 a.set(|s| s.set_busy("".into()));
                 a.apply_preferences();
@@ -821,6 +833,11 @@ pub fn launch(ui: &ui::App, db: SharedDb, fake: Option<Fake>) -> Res<()> {
     };
     APP.with(|a| *a.borrow_mut() = Some(app));
     with(|a| a.begin()).unwrap_or(Ok(()))
+}
+
+/// Before the window exists, for messages at start.
+pub fn apply_saved_language(db: &SharedDb) {
+    apply_language(if db.lock().setting("language").as_deref() == Some("nl") { "nl" } else { "en" });
 }
 
 pub(crate) fn apply_language(code: &str) {

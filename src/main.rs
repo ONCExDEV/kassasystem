@@ -41,6 +41,8 @@ fn only_instance(dir: &std::path::Path) -> bool {
 
 fn main() {
     let dir = data_dir();
+    let _ = std::fs::create_dir_all(&dir);
+    kassasystem::crash::install(dir.clone());
     let after_update = std::env::args().any(|a| a == "--after-update");
     // After an update the old version needs a moment to close.
     let mut tries = if after_update { 60 } else { 1 };
@@ -66,6 +68,10 @@ fn main() {
         Ok(d) => db::SharedDb::new(d),
         Err(e) => return error_box(&db::open_error_text(&dir, &e)),
     };
+    kassasystem::app::apply_saved_language(&data);
+    if let Some(report) = kassasystem::crash::previous() {
+        error_box(&format!("{}\n\n{report}", kassasystem::i18n::tr("The program stopped unexpectedly last time:")));
+    }
     if let Err(e) = run(data) {
         error_box(&e);
     }

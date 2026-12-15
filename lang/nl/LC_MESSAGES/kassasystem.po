@@ -1527,3 +1527,21 @@ msgstr "Hoofdletters"
 
 msgid "Space"
 msgstr "Spatie"
+
+msgid "KassaSystem {0} stopped unexpectedly on {1}."
+msgstr "KassaSystem {0} is onverwacht gestopt op {1}."
+
+msgid "Last steps:"
+msgstr "Laatste stappen:"
+
+msgid "This text is saved in:"
+msgstr "Deze tekst is bewaard in:"
+
+msgid "Program error"
+msgstr "Programmafout"
+
+msgid "Windows error"
+msgstr "Windows-fout"
+
+msgid "The program stopped unexpectedly last time:"
+msgstr "Het kassaprogramma is de vorige keer onverwacht gestopt:"

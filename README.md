@@ -79,6 +79,12 @@ Everything is in `%APPDATA%\KassaSystem`, on your own computer: `kassa.db`
 for is looking for updates on GitHub. PIN codes are stored readable in the
 database, as in the old app, so keep export files safe.
 
+## When something goes wrong
+
+If the program stops unexpectedly, it shows why and saves that in
+`%APPDATA%\KassaSystem\crash.txt`, with the last steps from `kassa.log` next to
+it. That text says where to look.
+
 ## Building
 
 You need [Rust](https://rustup.rs) and the Visual Studio C++ build tools.
