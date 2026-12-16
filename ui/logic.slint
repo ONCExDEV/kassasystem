@@ -5,7 +5,7 @@ export enum Act {
     // start-up and staff
     create-admin, import-first, import-electron, choose-user, login-key, login-back, login,
     open-shift, skip-shift, log-out, log-out-anyway,
-    open-preferences, open-phone-scanner, set-cursor, save-skip-login, save-customers-setting, save-opening-cash, save-phone-fields,
+    open-preferences, open-phone-scanner, set-cursor, save-skip-login, save-customers-setting, save-close-button, close-app, minimize-app, save-opening-cash, save-phone-fields,
     // navigation
     show-page, show-tab, close-modal, primary, typed, confirm-yes, confirm-no,
     // register
@@ -159,6 +159,8 @@ export global State {
     in-out property <image> scan-qr;
     in-out property <string> scan-address;
     in-out property <bool> customers-enabled: true;
+    /// A close button at the bottom of the sidebar, for when there is no mouse.
+    in-out property <bool> close-button;
     in-out property <bool> opening-cash: true;
     /// What the product form on the phone shows.
     in-out property <bool> phone-category: true;

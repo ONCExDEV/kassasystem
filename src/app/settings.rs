@@ -23,6 +23,7 @@ impl App {
                     s.set_language((i18n::language() == "nl") as i32);
                     s.set_quick_enabled(get("quick_btw_enabled") != "0");
                     s.set_customers_enabled(get("customers_enabled") != "0");
+                    s.set_close_button(get("close_button") == "1");
                     s.set_license(text(&key));
                 });
                 self.show_license(&key);
@@ -153,6 +154,31 @@ impl App {
         self.set(|s| on = s.get_customers_enabled());
         self.save_settings(&[("customers_enabled", if on { "1" } else { "0" })])?;
         self.toast(tr("Saved"));
+        Ok(())
+    }
+
+    pub(super) fn save_close_button(&mut self) -> Res<()> {
+        let mut on = false;
+        self.set(|s| on = s.get_close_button());
+        self.save_settings(&[("close_button", if on { "1" } else { "0" })])?;
+        self.toast(tr("Saved"));
+        Ok(())
+    }
+
+    /// Asks first, so a tap by mistake does not stop the register.
+    pub(super) fn close_app(&mut self) -> Res<()> {
+        let question = if self.cart.is_empty() { tr("Close KassaSystem?") } else { tr("There are still products in the cart. Close KassaSystem anyway?") };
+        self.ask(&question, &tr("Close"), !self.cart.is_empty(), |_| {
+            let _ = slint::quit_event_loop();
+            Ok(())
+        });
+        Ok(())
+    }
+
+    pub(super) fn minimize_app(&mut self) -> Res<()> {
+        if let Some(ui) = self.ui.upgrade() {
+            ui.window().set_minimized(true);
+        }
         Ok(())
     }
 

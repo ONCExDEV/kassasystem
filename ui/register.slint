@@ -25,9 +25,10 @@ component ProductCard inherits Rectangle {
         padding-left: 10px;
         padding-right: 10px;
         padding-top: 6px;
-        padding-bottom: 3px;
+        // Room for the barcode at the bottom.
+        padding-bottom: root.card.barcode != "" ? 22px : 3px;
         alignment: center;
-        spacing: root.card.barcode != "" ? 2px : 6px;
+        spacing: 6px;
         opacity: root.card.sold-out ? 0.4 : 1;
         Text {
             height: min(self.preferred-height, 63px);
@@ -46,14 +47,18 @@ component ProductCard inherits Rectangle {
             horizontal-alignment: center;
             overflow: elide;
         }
-        // Tells products with the same name apart.
-        if root.card.barcode != "": Text {
-            text: root.card.barcode;
-            color: Theme.muted;
-            font-size: 11.5px;
-            horizontal-alignment: center;
-            overflow: elide;
-        }
+    }
+    // Tells products with the same name apart; a little apart from name and price.
+    if root.card.barcode != "": Text {
+        x: 10px;
+        y: parent.height - self.height - 7px;
+        width: parent.width - 20px;
+        text: root.card.barcode;
+        color: Theme.muted;
+        font-size: 11.5px;
+        horizontal-alignment: center;
+        overflow: elide;
+        opacity: root.card.sold-out ? 0.4 : 1;
     }
     area := TouchArea {
         enabled: !root.card.sold-out;

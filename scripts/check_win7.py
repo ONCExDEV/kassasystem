@@ -1,4 +1,4 @@
-"""Fails if the program needs, at start, a system DLL that Windows 7 does not have."""
+"""Fails if the program uses a system DLL or function that Windows 7 does not have."""
 import struct
 import sys
 
@@ -9,6 +9,10 @@ OK = {
     "setupapi.dll", "shell32.dll", "shlwapi.dll", "uiautomationcore.dll", "user32.dll", "userenv.dll",
     "uxtheme.dll", "winmm.dll", "winspool.drv", "ws2_32.dll",
 }
+# Loaded late, and only through ole32.dll (see `delay_load` in src/main.rs):
+# so only functions ole32.dll has on Windows 7 may be used from them.
+THROUGH_OLE32 = {"combase.dll"}
+OLE32 = {"CoCreateFreeThreadedMarshaler", "CoTaskMemAlloc", "CoTaskMemFree", "CoTaskMemRealloc"}
 # Exist in these DLLs only since Windows 8 or 10.
 NEW = {
     "GetSystemTimePreciseAsFileTime", "WaitOnAddress", "WakeByAddressSingle", "WakeByAddressAll", "ProcessPrng",
@@ -53,6 +57,22 @@ while u32(entry + 12):
                 problems.append(f"{dll}: {name}")
         thunk += 8
     entry += 20
+late = u32(optional + 112 + 13 * 8)
+while late and u32(offset(late) + 4):
+    d = offset(late)
+    dll = text(offset(u32(d + 4))).lower()
+    thunk = offset(u32(d + 16))
+    while u64(thunk):
+        name = "#" if u64(thunk) >> 63 else text(offset(u64(thunk)) + 2)
+        count += 1
+        if dll in THROUGH_OLE32 and name not in OLE32:
+            problems.append(f"{dll} (late, through ole32.dll): {name}")
+        elif dll not in OK | THROUGH_OLE32 or name in NEW:
+            problems.append(f"{dll} (late): {name}")
+        thunk += 8
+    if dll in THROUGH_OLE32 and b"combase.dll: using ole32.dll" not in data:
+        problems.append(f"{dll} is loaded late, but not through ole32.dll")
+    late += 32
 if problems:
     sys.exit("Not for Windows 7: " + ", ".join(problems))
 print(f"{count} imports checked, fine for Windows 7")

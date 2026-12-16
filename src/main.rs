@@ -7,7 +7,7 @@ use std::path::PathBuf;
 use windows_sys::Win32::Foundation::{GetLastError, ERROR_ALREADY_EXISTS};
 use windows_sys::Win32::System::Threading::CreateMutexW;
 use windows_sys::Win32::UI::WindowsAndMessaging::{
-    FindWindowW, GetSystemMetrics, IsIconic, MessageBoxW, SetForegroundWindow, ShowWindow, MB_ICONERROR, SM_CXSCREEN, SM_CYSCREEN,
+    FindWindowW, IsIconic, MessageBoxW, SetForegroundWindow, ShowWindow, MB_ICONERROR,
     SW_RESTORE,
 };
 
@@ -38,6 +38,38 @@ fn only_instance(dir: &std::path::Path) -> bool {
     }
     !exists
 }
+
+/// The start of the linker's `DelayLoadInfo`; only `dll` is read.
+#[repr(C)]
+struct DelayLoadInfo {
+    cb: u32,
+    descriptor: *const std::ffi::c_void,
+    slot: *const std::ffi::c_void,
+    dll: *const u8,
+}
+
+/// Some libraries call `combase.dll`, which only exists since Windows 8; it is
+/// loaded late (see `.cargo/config.toml`). `ole32.dll` has the same functions on
+/// every Windows (on 8 and later it passes them on to `combase.dll`), so that one
+/// is always used: Windows 7 then works the same way as the computer it is tested on.
+unsafe extern "system" fn delay_load(event: u32, info: *const DelayLoadInfo) -> *mut std::ffi::c_void {
+    const BEFORE_LOAD: u32 = 1;
+    if event != BEFORE_LOAD || info.is_null() || unsafe { (*info).dll }.is_null() {
+        return std::ptr::null_mut();
+    }
+    let dll = unsafe { std::ffi::CStr::from_ptr((*info).dll.cast()) };
+    if !dll.to_bytes().eq_ignore_ascii_case(b"combase.dll") {
+        return std::ptr::null_mut();
+    }
+    kassasystem::crash::note("combase.dll: using ole32.dll");
+    unsafe { windows_sys::Win32::System::LibraryLoader::LoadLibraryA(c"ole32.dll".as_ptr().cast()) }
+}
+
+/// Read by the linker's late-loading code (`delayimp.lib`).
+#[unsafe(no_mangle)]
+#[used]
+#[allow(non_upper_case_globals)]
+static __pfnDliNotifyHook2: unsafe extern "system" fn(u32, *const DelayLoadInfo) -> *mut std::ffi::c_void = delay_load;
 
 fn main() {
     let dir = data_dir();
@@ -80,12 +112,8 @@ fn main() {
 fn run(data: db::SharedDb) -> Result<(), String> {
     let window = ui::App::new().map_err(|e| e.to_string())?;
     app::launch(&window, data, None)?;
-    let (w, h) = unsafe { (GetSystemMetrics(SM_CXSCREEN), GetSystemMetrics(SM_CYSCREEN)) };
-    let scale = window.window().scale_factor();
-    // Small register screens: use all of it.
-    if (w as f32) < 1420.0 * scale || (h as f32) < 980.0 * scale {
-        window.window().set_maximized(true);
-    }
+    // A register uses the whole screen; the bar at the top edge closes it.
+    window.window().set_fullscreen(true);
     let result = window.run().map_err(|e| e.to_string());
     app::close();
     result

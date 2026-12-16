@@ -405,6 +405,11 @@ component GeneralTab inherits Scroll {
                 Hint { text: @tr("Switch this off if you do not link customers to sales. The choice at payment and the Customers page disappear; saved customers are kept."); }
                 Check { text: @tr("Use customers"); checked <=> State.customers-enabled; toggled => { Logic.act(Act.save-customers-setting, 0); } }
             }
+            Panel {
+                title: @tr("Closing");
+                Hint { text: @tr("The program fills the whole screen. Move the mouse to the top edge to close it. Without a mouse, switch on a close button at the bottom left."); }
+                Check { text: @tr("Close button at the bottom left"); checked <=> State.close-button; toggled => { Logic.act(Act.save-close-button, 0); } }
+            }
         }
     }
 }

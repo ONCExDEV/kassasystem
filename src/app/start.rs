@@ -67,7 +67,9 @@ impl App {
         self.labels = Labels::default();
         self.logging_out = false;
         let customers = self.uses_customers();
+        let close_button = self.setting("close_button") == "1";
         self.set(|s| {
+            s.set_close_button(close_button);
             s.set_modal(Modal::None);
             s.set_customers_enabled(customers);
             s.set_question("".into());

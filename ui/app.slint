@@ -108,6 +108,11 @@ component Sidebar inherits Rectangle {
                 if !State.no-login: SideButton { icon: Icons.logout; text: @tr("Log out"); clicked => { Logic.act(Act.log-out, 0); } }
             }
         }
+        if State.close-button: HorizontalLayout {
+            alignment: center;
+            padding-bottom: 10px;
+            SideButton { icon: Icons.power; text: @tr("Close KassaSystem"); clicked => { Logic.act(Act.close-app, 0); } }
+        }
         Text { text: State.clock; color: Theme.sidebar-text; font-size: 13px; horizontal-alignment: center; }
         Text { text: State.date; color: Theme.sidebar-text; font-size: 12px; horizontal-alignment: center; }
     }
@@ -286,6 +291,7 @@ export component App inherits Window {
     property <int> theme: Theme.index;
     changed theme => { Palette.color-scheme = theme == 1 ? ColorScheme.dark : ColorScheme.light; }
 
+    property <bool> window-bar;
     property <int> scan-wish: State.focus-scan;
     property <int> search-wish: State.focus-search;
     changed scan-wish => { refocus.running = true; }
@@ -421,5 +427,28 @@ export component App inherits Window {
         }
 
         if State.intro: Intro { }
+
+        // The window fills the screen; at the top edge a bar comes down to close it.
+        TouchArea {
+            y: 0px;
+            height: 3px;
+            changed has-hover => { if (self.has-hover) { root.window-bar = true; } }
+        }
+        if root.window-bar: Rectangle {
+            y: 0px;
+            height: 56px;
+            background: #0f141ee6;
+            bar := TouchArea {
+                changed has-hover => { if (!self.has-hover) { root.window-bar = false; } }
+                HorizontalLayout {
+                    padding-left: 20px;
+                    padding-right: 10px;
+                    spacing: 8px;
+                    Text { text: "KassaSystem"; color: white; font-size: 14px; font-weight: 600; vertical-alignment: center; horizontal-stretch: 1; }
+                    VerticalLayout { alignment: center; IconButton { size: 40px; icon: Icons.minus; label: @tr("Minimize"); tint: white; clicked => { root.window-bar = false; Logic.act(Act.minimize-app, 0); } } }
+                    VerticalLayout { alignment: center; IconButton { size: 40px; icon: Icons.close; label: @tr("Close KassaSystem"); tint: white; danger: true; clicked => { root.window-bar = false; Logic.act(Act.close-app, 0); } } }
+                }
+            }
+        }
     }
 }

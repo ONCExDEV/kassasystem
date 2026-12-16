@@ -634,6 +634,28 @@ fn settings(t: &mut T, dir: &Path) {
     t.scroll(400., 700., -3000.);
     t.click("Use customers");
     assert!(t.has("Customers"));
+    // Closing: a bar at the top edge, and a button at the bottom left if wanted.
+    assert!(!t.has("Close KassaSystem"));
+    t.click("Close button at the bottom left");
+    assert_eq!(t.db(|d| d.settings()["close_button"].clone()), "1");
+    t.click("Close KassaSystem");
+    assert_eq!(s(t, |s| s.get_question().to_string()), "Close KassaSystem?");
+    t.shot("close-question");
+    escape(t);
+    assert_eq!(s(t, |s| s.get_question().to_string()), "");
+    t.click("Close button at the bottom left");
+    assert!(!t.has("Close KassaSystem"));
+    t.hover(700., 1.);
+    assert!(t.has("Minimize") && t.has("Close KassaSystem"));
+    t.shot("window-bar");
+    t.hover(700., 30.);
+    assert!(t.has("Minimize"));
+    // Over its buttons it stays.
+    let (x, y) = centre(&t.get("Close KassaSystem"));
+    t.hover(x, y);
+    assert!(t.has("Minimize"));
+    t.hover(700., 300.);
+    assert!(!t.has("Minimize"));
     t.scroll(400., 700., 3000.);
     t.fill("Licence key", "ABCD");
     t.click("Save");

@@ -1545,3 +1545,24 @@ msgstr "Windows-fout"
 
 msgid "The program stopped unexpectedly last time:"
 msgstr "Het kassaprogramma is de vorige keer onverwacht gestopt:"
+
+msgid "Minimize"
+msgstr "Minimaliseren"
+
+msgid "Closing"
+msgstr "Afsluiten"
+
+msgid "Close KassaSystem"
+msgstr "KassaSystem afsluiten"
+
+msgid "Close KassaSystem?"
+msgstr "KassaSystem afsluiten?"
+
+msgid "There are still products in the cart. Close KassaSystem anyway?"
+msgstr "Er liggen nog producten in de winkelwagen. Toch afsluiten?"
+
+msgid "The program fills the whole screen. Move the mouse to the top edge to close it. Without a mouse, switch on a close button at the bottom left."
+msgstr "Het kassaprogramma vult het hele scherm. Ga met de muis naar de bovenrand om het af te sluiten. Zonder muis kun je hier een sluitknop linksonder aanzetten."
+
+msgid "Close button at the bottom left"
+msgstr "Sluitknop linksonder"

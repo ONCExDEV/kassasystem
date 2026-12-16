@@ -159,6 +159,11 @@ impl T {
         self.wait(600); // so two clicks never count as a double click
     }
 
+    pub fn hover(&self, x: f32, y: f32) {
+        self.window.dispatch_event(WindowEvent::PointerMoved { position: LogicalPosition::new(x, y) });
+        self.wait(100);
+    }
+
     pub fn click(&self, label: &str) {
         let (x, y) = centre(&self.get(label));
         self.click_at(x, y);
