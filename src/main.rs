@@ -112,8 +112,8 @@ fn main() {
 fn run(data: db::SharedDb) -> Result<(), String> {
     let window = ui::App::new().map_err(|e| e.to_string())?;
     app::launch(&window, data, None)?;
-    // A register uses the whole screen; the bar at the top edge closes it.
-    window.window().set_fullscreen(true);
+    // The whole screen, unless the administrator switched that off.
+    app::with(|a| a.apply_window());
     let result = window.run().map_err(|e| e.to_string());
     app::close();
     result

@@ -656,6 +656,14 @@ fn settings(t: &mut T, dir: &Path) {
     assert!(t.has("Minimize"));
     t.hover(700., 300.);
     assert!(!t.has("Minimize"));
+    // A normal window: no bar at the top.
+    t.click("Full screen");
+    assert_eq!(t.db(|d| d.settings()["full_screen"].clone()), "0");
+    t.hover(700., 1.);
+    assert!(!t.has("Minimize"));
+    t.hover(700., 300.);
+    t.click("Full screen");
+    assert_eq!(t.db(|d| d.settings()["full_screen"].clone()), "1");
     t.scroll(400., 700., 3000.);
     t.fill("Licence key", "ABCD");
     t.click("Save");

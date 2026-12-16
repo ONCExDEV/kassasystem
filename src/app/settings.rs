@@ -24,6 +24,7 @@ impl App {
                     s.set_quick_enabled(get("quick_btw_enabled") != "0");
                     s.set_customers_enabled(get("customers_enabled") != "0");
                     s.set_close_button(get("close_button") == "1");
+                    s.set_full_screen(get("full_screen") != "0");
                     s.set_license(text(&key));
                 });
                 self.show_license(&key);
@@ -163,6 +164,33 @@ impl App {
         self.save_settings(&[("close_button", if on { "1" } else { "0" })])?;
         self.toast(tr("Saved"));
         Ok(())
+    }
+
+    pub(super) fn save_full_screen(&mut self) -> Res<()> {
+        let mut on = true;
+        self.set(|s| on = s.get_full_screen());
+        self.save_settings(&[("full_screen", if on { "1" } else { "0" })])?;
+        self.apply_window();
+        self.toast(tr("Saved"));
+        Ok(())
+    }
+
+    /// The whole screen, or a normal window with its own buttons at the top right.
+    pub fn apply_window(&self) {
+        let on = self.setting("full_screen") != "0";
+        self.set(|s| s.set_full_screen(on));
+        if let Some(ui) = self.ui.upgrade() {
+            ui.window().set_fullscreen(on);
+        }
+        if !on {
+            // Only once the window is on the screen; before that Windows ignores it.
+            let ui = self.ui.clone();
+            slint::Timer::single_shot(std::time::Duration::from_millis(50), move || {
+                if let Some(ui) = ui.upgrade() {
+                    ui.window().set_maximized(true);
+                }
+            });
+        }
     }
 
     /// Asks first, so a tap by mistake does not stop the register.

@@ -406,8 +406,10 @@ component GeneralTab inherits Scroll {
                 Check { text: @tr("Use customers"); checked <=> State.customers-enabled; toggled => { Logic.act(Act.save-customers-setting, 0); } }
             }
             Panel {
-                title: @tr("Closing");
-                Hint { text: @tr("The program fills the whole screen. Move the mouse to the top edge to close it. Without a mouse, switch on a close button at the bottom left."); }
+                title: @tr("Window");
+                Hint { text: @tr("For everyone on this computer. On full screen, move the mouse to the top edge to close or minimize the program. Switched off, it is a normal window with its buttons at the top right."); }
+                Check { text: @tr("Full screen"); checked <=> State.full-screen; toggled => { Logic.act(Act.save-full-screen, 0); } }
+                Hint { text: @tr("Without a mouse: a close button at the bottom left."); }
                 Check { text: @tr("Close button at the bottom left"); checked <=> State.close-button; toggled => { Logic.act(Act.save-close-button, 0); } }
             }
         }

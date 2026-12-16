@@ -429,12 +429,12 @@ export component App inherits Window {
         if State.intro: Intro { }
 
         // The window fills the screen; at the top edge a bar comes down to close it.
-        TouchArea {
+        if State.full-screen: TouchArea {
             y: 0px;
             height: 3px;
             changed has-hover => { if (self.has-hover) { root.window-bar = true; } }
         }
-        if root.window-bar: Rectangle {
+        if root.window-bar && State.full-screen: Rectangle {
             y: 0px;
             height: 56px;
             background: #0f141ee6;

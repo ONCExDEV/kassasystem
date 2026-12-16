@@ -448,6 +448,7 @@ impl App {
             Act::SaveSkipLogin => self.save_skip_login(),
             Act::SaveCustomersSetting => self.save_customers_setting(),
             Act::SaveCloseButton => self.save_close_button(),
+            Act::SaveFullScreen => self.save_full_screen(),
             Act::CloseApp => self.close_app(),
             Act::MinimizeApp => self.minimize_app(),
             Act::SaveOpeningCash => self.save_opening_cash(),

@@ -12,7 +12,9 @@ component ProductCard inherits Rectangle {
     accessible-action-default => { if (!root.card.sold-out) { root.clicked(); } }
     border-radius: Theme.radius;
     // The coloured strip along the top edge.
-    background: card.sold-out ? card.strip.mix(Theme.panel, 0.4) : card.strip;
+    // Quick buttons take the colour of the theme.
+    property <color> strip: card.quick ? Theme.accent.mix(Theme.panel, 0.55) : card.strip;
+    background: card.sold-out ? strip.mix(Theme.panel, 0.4) : strip;
     Rectangle {
         y: 3px;
         height: parent.height - 3px;

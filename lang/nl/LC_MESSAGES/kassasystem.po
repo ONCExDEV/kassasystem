@@ -1549,9 +1549,6 @@ msgstr "Het kassaprogramma is de vorige keer onverwacht gestopt:"
 msgid "Minimize"
 msgstr "Minimaliseren"
 
-msgid "Closing"
-msgstr "Afsluiten"
-
 msgid "Close KassaSystem"
 msgstr "KassaSystem afsluiten"
 
@@ -1561,8 +1558,17 @@ msgstr "KassaSystem afsluiten?"
 msgid "There are still products in the cart. Close KassaSystem anyway?"
 msgstr "Er liggen nog producten in de winkelwagen. Toch afsluiten?"
 
-msgid "The program fills the whole screen. Move the mouse to the top edge to close it. Without a mouse, switch on a close button at the bottom left."
-msgstr "Het kassaprogramma vult het hele scherm. Ga met de muis naar de bovenrand om het af te sluiten. Zonder muis kun je hier een sluitknop linksonder aanzetten."
+msgid "For everyone on this computer. On full screen, move the mouse to the top edge to close or minimize the program. Switched off, it is a normal window with its buttons at the top right."
+msgstr "Voor iedereen op deze computer. Bij volledig scherm ga je met de muis naar de bovenrand om het kassaprogramma te sluiten of te minimaliseren. Staat het uit, dan is het een gewoon venster met de knoppen rechtsboven."
+
+msgid "Without a mouse: a close button at the bottom left."
+msgstr "Zonder muis: een sluitknop linksonder."
 
 msgid "Close button at the bottom left"
 msgstr "Sluitknop linksonder"
+
+msgid "Window"
+msgstr "Venster"
+
+msgid "Full screen"
+msgstr "Volledig scherm"
