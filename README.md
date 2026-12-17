@@ -136,3 +136,9 @@ The interface is made with [Slint](https://slint.dev) (royalty-free licence).
 The phone page reads barcodes with
 [zxing-wasm](https://github.com/Sec-ant/zxing-wasm) (MIT), which contains
 [zxing-cpp](https://github.com/zxing-cpp/zxing-cpp) (Apache 2.0).
+
+## License
+
+Copyright (C) 2026 ONCExDEV
+
+Licensed under the [GNU Affero General Public License v3.0](LICENSE). You may use, change and share it, but anything you distribute or offer over a network that is based on it must also be released under the AGPL-3.0 with its source code.
